@@ -51,6 +51,24 @@ def test_windows_npm_codex_uses_native_binary_without_running_shell(tmp_path):
     assert executable('codex',{'codex_path':str(shim)})==str(native.resolve())
 
 
+def test_stale_codex_app_path_falls_back_to_installed_package(tmp_path,monkeypatch):
+    from desktop_bridge import providers
+    current=tmp_path/'OpenAI.Codex_26.1120.6357.0_x64__x'/'app'/'resources'/'codex.exe'
+    current.parent.mkdir(parents=True);current.write_bytes(b'native fixture')
+    stale=str(tmp_path/'OpenAI.Codex_26.1117.4957.0_x64__x'/'app'/'resources'/'codex.exe')
+    monkeypatch.setattr(providers,'installed_codex_app',lambda:str(current))
+    assert providers.executable('codex',{'codex_path':stale})==str(current.resolve())
+    monkeypatch.setattr(providers.shutil,'which',lambda name:None)
+    assert providers.executable('codex',{})==str(current.resolve())
+    monkeypatch.setattr(providers,'installed_codex_app',lambda:None)
+    with pytest.raises(providers.BridgeError):providers.executable('codex',{'codex_path':stale})
+
+
+def test_package_version_orders_numerically():
+    from desktop_bridge.providers import _package_version
+    assert _package_version('OpenAI.Codex_26.1120.6357.0_x64__x')>_package_version('OpenAI.Codex_26.999.1.0_x64__x')
+
+
 def test_keychain_pending_commit_stays_out_of_files(tmp_path,monkeypatch):
     values={}
     class FakeKeychain:

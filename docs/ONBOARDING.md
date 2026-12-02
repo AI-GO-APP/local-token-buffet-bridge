@@ -43,7 +43,7 @@ claude auth status
 
 Bridge 接受 Claude.ai 訂閱登入。任一來源已就緒就沿用，不自動 logout/login、不操作既有終端機、不修改全域設定。有 Bridge 工作進行中拒絕發起來源登入；切換帳號另依 [裝置生命週期](DEVICE-IDENTITY.md) pause → wait-idle → 本人登入 → 檢查 → resume。其他程式的工作不在 Bridge 的佇列內，操作前仍由本人確認。
 
-CLI 不在 PATH 時，在精靈步驟 2 的進階區指定原生 `.exe`。腳本入口會嘗試解析其 npm 套件原生執行檔，不透過 shell 執行任意字串。變更 CLI 路徑只影響 Bridge；不更改使用者已開啟的 CLI 程序。
+CLI 不在 PATH 時，在精靈步驟 2 的進階區指定原生 `.exe`。腳本入口會嘗試解析其 npm 套件原生執行檔，不透過 shell 執行任意字串。Codex 設定路徑不存在（例如 Codex 桌面 App 自動更新後 WindowsApps 版本資料夾已換）或留空且 PATH 找不到時，自動改用目前使用者已安裝 Codex App 的最新版本內附 `codex.exe`。變更 CLI 路徑只影響 Bridge；不更改使用者已開啟的 CLI 程序。
 
 ## Cloudflare：一鍵或 AI IDE
 
