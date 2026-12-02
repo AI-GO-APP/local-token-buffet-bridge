@@ -7,6 +7,12 @@
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
 
+## [0.9.19] - 2026-12-02
+
+- Relay 開發依賴：`ws` 以 overrides 升到 8.23.0（GHSA-37g9-w4hg-h9qr，wrangler／miniflare 釘 8.21.0）；只影響本機 wrangler 工具，Worker 執行碼不變。
+
+- Windows 0.9.6：Codex CLI 路徑失效時自動改用目前安裝的 Codex 桌面 App（MSIX）內附 `codex.exe`。WindowsApps 路徑帶版本號，Codex App 自動更新後原設定路徑消失，原本整台 Codex 回 503 `cli_missing`（呼叫端全部退回備援）；現在設定路徑不存在或留空且 PATH 找不到時，從目前使用者登錄讀 `OpenAI.Codex_*` 套件安裝位置、取最新版本。不需管理員權限、不列舉 WindowsApps、不改使用者設定；Mac 不受影響。
+
 ## [0.9.18] - 2026-11-18
 
 - 依 D-50 圖片／請求上限照上游：請求 body 3 MB→32 MiB（Claude Code 請求上限）；Claude 每張 2 MB（解碼）→10 MB（base64，同 Claude API）；Codex 不另設每張上限；取消工具模式 8 張上限。

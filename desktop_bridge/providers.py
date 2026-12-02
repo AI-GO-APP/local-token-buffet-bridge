@@ -29,8 +29,41 @@ def environment():
     return env
 
 
+_CODEX_PACKAGES=r'Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages'
+
+
+def _package_version(name):
+    try:return tuple(int(part) for part in name.split('_')[1].split('.'))
+    except (IndexError,ValueError):return ()
+
+
+def installed_codex_app():
+    """Codex 桌面 App（MSIX）內附的原生 codex.exe：WindowsApps 不可列舉，安裝位置從使用者登錄讀，取最新版本。"""
+    try:import winreg
+    except ImportError:return None
+    try:root=winreg.OpenKey(winreg.HKEY_CURRENT_USER,_CODEX_PACKAGES)
+    except OSError:return None
+    found=[]
+    with root:
+        index=0
+        while True:
+            try:name=winreg.EnumKey(root,index)
+            except OSError:break
+            index+=1
+            if not name.startswith('OpenAI.Codex_'):continue
+            try:
+                with winreg.OpenKey(root,name) as package:folder=winreg.QueryValueEx(package,'PackageRootFolder')[0]
+            except OSError:continue
+            exe=Path(folder)/'app'/'resources'/'codex.exe'
+            if exe.is_file():found.append((_package_version(name),str(exe)))
+    return max(found)[1] if found else None
+
+
 def executable(provider,settings):
     found=settings.get(provider+"_path") or shutil.which(provider)
+    if provider=='codex' and (not found or not Path(found).is_file()):
+        # 設定的 WindowsApps 路徑帶版本號，Codex App 自動更新後舊資料夾消失；改用目前安裝的版本。
+        found=installed_codex_app() or found
     if not found:
         raise BridgeError(503,"cli_missing","找不到 CLI，請在本機介面設定原生執行檔。")
     path=Path(found)
