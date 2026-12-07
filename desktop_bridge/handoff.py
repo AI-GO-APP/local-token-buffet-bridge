@@ -2,10 +2,15 @@
 import json
 
 
-def integration(store, model=None, providers=('claude','codex'), key=None, public_status=None):
+def integration(store, model=None, providers=('claude','codex'), key=None, public_status=None, catalog=None):
     origin=store.get('public_url')
     if not origin:raise ValueError('請先完成自有 Cloudflare 部署。')
     models=[m for m in store.get('models') if m['provider'] in providers]
+    if catalog is not None:
+        # D-59: offer only what the device's accounts can use, including models they add.
+        try:usable=catalog.account_models(providers)
+        except Exception:usable=[]
+        if usable:models=usable
     selected=next((m for m in models if m['id']==model),None) if model else next((m for m in models if m['provider']=='codex'),models[0] if models else None)
     if not selected:raise ValueError('找不到此金鑰範圍可用的模型。')
     base=origin+'/api/v1'
@@ -55,7 +60,7 @@ Content-Type: application/json
 成功回傳 choices[0].message.content 及 usage；usage.cost 是依實際 token 與 OpenRouter 公開牌價換算的 USD 估值，不是實際扣款。不要使用 OpenRouter 帳務/key introspection、Responses API 或全模型目錄假設。
 保留 TLS 憑證驗證。若 Python urllib 的 Windows CA store 尚未就緒，使用 certifi 的公開 CA bundle（或有效的 SSL_CERT_FILE），不可用 verify=false 繞過。
 先 GET models，確認目標模型；再以最小 request 做真實 POST，檢查非空文字與數值型 usage.cost。只有真正通過才回報成功，不要只憑 HTTP 200 或程式設定判斷。
-同時 GET model-capabilities，核對 availability.state、checked_at、expires_at。cli_catalog 是模型選單，不是每個模型都有訂閱權限的保證；unverified 需真實呼叫後才能驗證。refresh 不推論；probe 僅接受 model 與 protocol（chat 或 decisions），使用固定合成資料且會消耗訂閱用量。Claude 僅列登錄模型；不要為了查模型操作正在使用的 Claude 視窗或切換登入。
+同時 GET model-capabilities，核對 availability.state、checked_at、expires_at。cli_catalog 是模型選單，不是每個模型都有訂閱權限的保證；unverified 需真實呼叫後才能驗證。refresh 不推論；probe 僅接受 model 與 protocol（chat 或 decisions），使用固定合成資料且會消耗訂閱用量。Codex 與 Claude 的模型清單都來自裝置帳號本身（啟動時、每 24 小時、refresh 時更新，牌價同步更新）；不要為了查模型操作正在使用的 Claude／Codex 視窗或切換登入。
 若專案原本呼叫 Jev，改接上面的完整 Decisions URL；只換 URL、Bridge key、model，保留 state、questions、criteria 與 provider.data_collection，其餘原有 Jev body 不要改成 messages。讀取 answers，不是 choices。最小 Decisions request: {json.dumps(decision_payload,ensure_ascii=False)}
 Decisions 支援 noul、choice、score；noul 為機率，score 從 0 編號。這是以一般 LLM 模擬的答案，機率不等同 Jev 校準值；既有判斷門檻需重測。可建議選擇該 key 可見且驗證可用的 Luna 或 Haiku，明確指定模型後不自動替換。每題獨立推論，多題 input_tokens、output_tokens 與 usage.cost 都是實際呼叫加總，包含重讀 state 的成本。不要套用 Jev 或未執行的小模型牌價。詳見 docs/JEV-COMPATIBILITY.md。
 Decisions 失敗可能已有消耗；以唯一 UUID 的 X-AIEA-Request-Id 查 /bridge/v1/receipts/<UUID>，核對 billing_status.complete 與已知累計成本。complete=false 不是免費；不要對 408 或斷線自動重送。

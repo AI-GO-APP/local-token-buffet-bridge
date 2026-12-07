@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.14：以 core 0.9.27 重新打包 Windows internal 安裝器，帶入帳號模型清單與牌價定期更新（D-59）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.13：以 core 0.9.26 重新打包 Windows internal 安裝器，帶入 D-58 profile 綁定保留與 D-57 修正。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.12：以 core 0.9.25 重新打包 Windows internal 安裝器，帶入 Claude 長效 token 自動保存（D-57）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.11：以 core 0.9.24 重新打包 Windows internal 安裝器，帶入管理台模型帳號卡片與精靈文案修正。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
@@ -13,6 +14,12 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.27] - 2026-12-08
+
+- 可用模型清單改由裝置帳號本身提供（D-59）：Codex 用 app-server `model/list`（含 hidden），Claude 用 stream-json `initialize` 讀 /model 選單，都不推論。Bridge 啟動時、每 24 小時、`/bridge/v1/models/refresh` 與帳號登入狀態變動時重新讀取，同時刷新 OpenRouter 牌價。帳號升級後多出的模型（例如 Claude 5.x）會自動出現並附牌價。
+- 已登錄但 Codex 帳號清單沒有的模型（例如 ChatGPT 帳號不支援的 gpt-6-astra）不再出現在 `/api/v1/models`，capabilities 標為 unavailable `not_in_account_catalog`。省略或 auto 的 model 與交接範例改用帳號可用的模型；明確指定的模型不替換。
+- 模型清單成功快取 24 小時、失敗 300 秒後重試（原為 30 秒）。
 
 ## [0.9.26] - 2026-12-07
 

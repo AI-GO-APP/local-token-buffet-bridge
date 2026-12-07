@@ -108,7 +108,7 @@ class ManagementServer:
                     query = parse_qs(urlsplit(self.path).query)
                     if not post:
                         if path == "/manage/state": return self.reply(200, owner.state())
-                        if path == "/manage/handoff": return self.reply(200, integration(owner.store,query.get('model',[None])[0],public_status=owner.public_endpoint.snapshot()))
+                        if path == "/manage/handoff": return self.reply(200, integration(owner.store,query.get('model',[None])[0],public_status=owner.public_endpoint.snapshot(),catalog=getattr(owner.runtime,'models',None)))
                         if path == "/manage/logs":
                             return self.reply(200, {"logs": owner.logs(query)})
                         if path == "/manage/export":
@@ -184,6 +184,9 @@ class ManagementServer:
             try:
                 values = auth_status(self.store)
                 with self.auth_lock: self.auth = values
+                # D-59: a recheck (or a saved login/token) also re-reads the account model lists and prices.
+                models = getattr(self.runtime, "models", None)
+                if hasattr(models, "refresh"): models.refresh(getattr(self.runtime, "pricing", None))
             finally:
                 with self.auth_lock: self.auth_checking = False
         threading.Thread(target=check, daemon=True, name="bridge-auth-status").start()

@@ -90,7 +90,7 @@ Mac 發布由 `packaging/macos/build.py` 以 tracked 公開來源 allowlist 建�
 
 ## 模型與 Decisions（0.9）
 
-`model_catalog.ModelCatalog` 是依 provider scope 的 RAM cache：CLI 登入／設定 stat hash 識別世代，模型目錄 30 秒、推論證據 60 秒，重複 refresh 至少間隔 5 秒。Codex 的獨立 app-server 只做 model/list、不建立 thread／turn；Claude 沒有等價目錄，以登錄及近期證據呈現。查詢不寫 inference log，不傳原始憑證。
+`model_catalog.ModelCatalog` 是裝置層級的 RAM cache（D-59）：模型清單由裝置帳號的隔離 profile 讀取，以 CLI 登入／設定 stat hash 識別世代，成功快取 24 小時、失敗 300 秒，推論證據 60 秒且分 KEY 保存，重複 refresh 至少間隔 5 秒。`start()` 在背景執行緒於啟動時與每 24 小時呼叫 `refresh()`，同時呼叫 `pricing.Catalog.refresh()`；管理端偵測到帳號狀態變動也會呼叫。Codex 的獨立 app-server 只做 model/list（含 hidden）、不建立 thread／turn，清單是權威；Claude 以 stream-json `initialize` 控制請求讀 /model 選單，不送訊息，清單只新增模型。`account_models()`／`default_model()` 提供交接範例與省略 model 時的可用預設。查詢不寫 inference log，不傳原始憑證。
 
 `decision_contract` 只接受明確 model 與有限 state／questions，生成不含 caller 自訂引用的 bounded schema；`Runtime` 用既有 queue／RPM／deadline 依題順序執行，每題 payload 只含本題與 state，透過既有 stdin 與無工具 provider。`decisions` 對自身固定結構執行有 bytes／depth 預算的型別驗證後計算答案／confidence；不是 Jev 原模型校準結果。逐次 quote.usage 後聚合，先保存已知計量再驗語意或執行後續題目；receipt 揭露未完整計量，不保存題目或答案。外部新增路徑只在 Worker 範本 allowlist，不隨 Windows 更新部署。
 

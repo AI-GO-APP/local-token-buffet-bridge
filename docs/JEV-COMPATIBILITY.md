@@ -17,13 +17,13 @@ GET 與 refresh 不執行推論；probe 會消耗訂閱用量，使用既有佇�
 
 0.9.7-mac.1 的 Claude Decisions 對 repo 產生的固定結構使用 CLI 原生 JSON Schema 輸出，再由 Bridge 驗證型別及機率語意；state／題目／criteria 名稱仍只在 stdin／RAM。CLI 版本須支援 `--json-schema`／structured_output；格式失敗仍回 502 並保留已知成本，不重試。固定結構及原生輸出不保證機率校準相同。Claude 自有 Decisions 採 20 ms 冷啟動間距，受理與執行上限仍依 profile，等待計入期限。
 
-同一登入下 refresh 最短 5 秒合併；正常快取 30 秒。登入世代改變立即失效，不因防重複探查而保留舊帳號證據。Windows 0.9.0 以 0.8.2 安全版為基礎，Decisions schema 定義及輸出同樣走受時間／記憶體／並行限制的隔離 validator。
+同一登入下 refresh 最短 5 秒合併；模型清單成功快取 24 小時、失敗 300 秒，啟動時與每 24 小時自動重新讀取並一起刷新牌價（D-59）。登入世代改變立即失效，不因防重複探查而保留舊帳號證據。Windows 0.9.0 以 0.8.2 安全版為基礎，Decisions schema 定義及輸出同樣走受時間／記憶體／並行限制的隔離 validator。
 
-`availability.state` 為 verified、unverified 或 unavailable，附 checked_at、expires_at、固定分類的 reason。catalog_listed 僅表示 CLI 有列出；Codex model/list 也可能是內建選單，不能證明訂閱權限。Claude 沒有等價的可靠訂閱模型列舉，因此列出登錄模型再以實際結果驗證。
+`availability.state` 為 verified、unverified 或 unavailable，附 checked_at、expires_at、固定分類的 reason。catalog_listed 表示裝置帳號的 CLI 清單有列出。Codex model/list（含 hidden）是 ChatGPT 帳號可用模型的權威清單：不在其中的已登錄模型為 unavailable `not_in_account_catalog`（D-59）。Claude 以 initialize 讀 /model 選單，清單內模型會加入，登錄模型仍保留，再以實際結果驗證。列出不等於一定還有額度。
 
-目錄快取 30 秒，近期推論證據有效 60 秒，只在 RAM。CLI 執行檔、設定與可觀測登入檔 metadata 改變會使證據失效，不讀取或外傳 credential 內容。供應商端無法觀測的撤銷仍以實際呼叫為準。scope 每次重新套用；撤銷 key 後不能查詢。
+目錄快取 24 小時（失敗 300 秒），近期推論證據有效 60 秒，只在 RAM。CLI 執行檔、設定與可觀測登入檔 metadata 改變會使證據失效，不讀取或外傳 credential 內容。供應商端無法觀測的撤銷仍以實際呼叫為準。scope 每次重新套用；撤銷 key 後不能查詢。
 
-新發現的 Codex native model 以 `openai/<native-id>` 列出，可直接呼叫，不改寫模型登錄或預設。明確設定的別名及對應優先。沒有可核對牌價的模型會回 pricing_unavailable；出現在目錄不代表必定可計價。
+新發現的 Codex native model 以 `openai/<native-id>` 列出，Claude 的 `claude-<family>-<major>-<minor>` 以 `anthropic/claude-<family>-<major>.<minor>` 列出，可直接呼叫，不改寫模型登錄或預設。明確設定的別名及對應優先。沒有可核對牌價的模型會回 pricing_unavailable；出現在目錄不代表必定可計價。
 
 ## 從 Jev 遷移
 

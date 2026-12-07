@@ -18,6 +18,8 @@ RATES={'prompt':'0.000002','completion':'0.00001','input_cache_read':'0.0000001'
 def test_actual_native_model_selects_catalog_not_public_alias():
     assert catalog_model(MODEL)=='openai/gpt-6.1-sol'
     assert catalog_model({'provider':'claude','native':'claude-haiku-4-5-20251001','id':'anything'})=='anthropic/claude-haiku-4.5'
+    assert catalog_model({'provider':'claude','native':'claude-fable-5-2','id':'anything'})=='anthropic/claude-fable-5.2'
+    assert catalog_model({'provider':'claude','native':'claude-sonnet-5','id':'anything'})=='anthropic/claude-sonnet-5'
 
 
 def test_native_usage_maps_cache_without_inventing_missing_token_totals():
