@@ -85,6 +85,10 @@ def validate(body, settings, caller):
     if not isinstance(body.get("model"), str) or not body["model"]: invalid("model")
     if body["model"] in {"auto", "openrouter/auto"}:
         raise BridgeError(400, "unsupported_parameter", "Decisions 請指定實際模型。", "model")
+    # Decisions run one model per question with no fallback, so provider routing stays limited to
+    # data_collection here; chat completions evaluate the full preferences (D-52).
+    if isinstance(body.get("provider"), dict) and set(body["provider"]) - {"data_collection"}:
+        raise BridgeError(400, "unsupported_parameter", "Decisions 不支援這些供應商路由參數。", "provider")
     # Reuse the existing model/scope/provider metadata contract without rewriting caller input.
     routing = {"model": body["model"], "messages": [{"role": "user", "content": "Evaluate."}]}
     routing.update({k: body[k] for k in ("provider", "user", "session_id") if k in body})

@@ -2,10 +2,19 @@
 
 ## [Unreleased]
 
+- Windows 0.9.7：以 core 0.9.20 重新打包 Windows internal 安裝器，帶入 OpenRouter 參數相容（D-51～D-53）。安裝器更新不部署 Worker；新 GET 路徑與回應 header 經公開 HTTPS 需擁有者把原 Worker 更新到 0.9.7-relay。
 - Windows 0.9.5：以 core 0.9.18 重新打包 Windows internal 安裝器，帶入 D-50 圖片／請求上限照上游（請求 32 MiB、Claude 每張 10 MB、Codex 不另設、取消工具模式 8 張）。
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.20] - 2026-12-07
+
+- OpenRouter 參數相容（D-51～D-53、R-33）：新增裝置設定 `parameter_policy`（預設 strict）；openrouter 政策下 temperature、max_tokens 等無等價 CLI 控制的欄位改為忽略，欄位名列在 `X-Bridge-Ignored-Parameters`，`provider.require_parameters:true` 時仍 400。
+- 接受 `models`／`route` 備援（只在無用量的推論前失敗時切換）、完整 provider 偏好（全部排除回 404 `no_endpoints_found`）、`cache_control`、`trace`、`stream_options`、訊息 `name`、`plugins`（response-healing 生效）、模型後綴 `:thinking` 等、`reasoning.enabled`／`exclude`。
+- Claude 模型支援多輪歷史（序列化成單一 user turn，非原生 role 邊界）。
+- 回應補 `provider`、`native_finish_reason`、`usage.is_byok`、`X-Generation-Id`；新增 GET `/api/v1/generation`、`/api/v1/key`、`/api/v1/tools`、`/api/v1/models/{author}/{slug}/endpoints`，`/api/v1/models` 補牌價、架構與 supported_parameters。
+- Worker 0.9.7-relay：轉送上述 GET 路徑（generation 只轉送驗證過的 id query）與兩個新 header；需擁有者另行部署。仍不提供串流。
 
 ## [0.9.19] - 2026-12-02
 

@@ -43,6 +43,7 @@ profile 下 `bridge.sqlite`，WAL 模式、`secure_delete=ON`；並行存取用 
 | device_id | string 首次 UUID hex | 安裝身分，登入切換不變。 |
 | cloudflare_account_id | string 空值 | 首次 plan 綁定的自有 Cloudflare 帳戶。 |
 | cloudflare_worker_name | string 空值 | 裝置 Worker 名稱，重複部署沿用。 |
+| parameter_policy | string `strict` | D-51：`strict` 對無等價 CLI 控制的欄位回 400；`openrouter` 丟棄並以 `X-Bridge-Ignored-Parameters` 回報。只能以 `/manage/settings` body `{"parameter_policy":...}` 單獨修改，下一筆請求生效。 |
 
 startup 不在 settings 表，是 Windows HKCU Run／平台啟動設定；隔離 UI 測試不得誤改正式啟動設定。
 

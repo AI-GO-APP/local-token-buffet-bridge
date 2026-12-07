@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 from . import __version__, providers, secret
 from .store import LOG_COLUMNS,keep_default
 from .tunnel import Tunnel
+from .contract import POLICIES
 from .connection_test import probe
 from .handoff import integration
 from .public_endpoint import PublicEndpoint
@@ -239,6 +240,12 @@ class ManagementServer:
         if set(data) in (capacity_fields,capacity_fields|{'inference_resident'}):
             # Dedicated narrow API; the six-page settings form remains unchanged.
             self.runtime.configure_capacity(data['inference_workers'],data['inference_pending'],data.get('inference_resident'))
+            return
+        if set(data)=={'parameter_policy'}:
+            # Dedicated narrow API (D-51); takes effect on the next request, no restart.
+            if data['parameter_policy'] not in POLICIES: raise ValueError()
+            with self.store.lock, self.store.db:
+                self.store.db.execute("insert or replace into settings values (?,?)",('parameter_policy',json.dumps(data['parameter_policy'])))
             return
         for name in (capacity_fields|{'inference_resident'})&set(data):
             if type(data[name]) is not int or data[name]!=self.store.get(name):

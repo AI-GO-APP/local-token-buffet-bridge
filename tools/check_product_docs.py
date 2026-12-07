@@ -47,7 +47,7 @@ def check(root=ROOT):
     fields = set()
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id in
-                ('SUPPORTED', 'NULLABLE_UNSUPPORTED', 'KNOWN') for t in node.targets):
+                ('SUPPORTED', 'IGNORABLE', 'KNOWN') for t in node.targets):
             for child in ast.walk(node.value):
                 if isinstance(child, ast.Set):
                     fields.update(ast.literal_eval(child))

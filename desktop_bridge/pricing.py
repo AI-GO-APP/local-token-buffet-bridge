@@ -129,6 +129,14 @@ class Catalog:
                 self.models={key:clean_rates(value) for key,value in saved['models'].items()}
         except (OSError,ValueError,TypeError,KeyError,AttributeError):self.models={};self.fetched_at=0
 
+    def peek(self,model):
+        """Cached public rates for listings; never fetches, never blocks inference pricing."""
+        try:name=catalog_model(model)
+        except BridgeError:return None
+        with locked(self.lock):
+            rates=self.models.get(name)
+        return dict(rates) if rates else None
+
     def quote(self,model):
         name=catalog_model(model)
         with locked(self.lock):
