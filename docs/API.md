@@ -102,6 +102,8 @@ R-32／D-54 每把 Key 隔離目錄另加：
 | POST `/manage/codex-token` | D-56：`{"token":"at-…"}`（去頭尾空白後 20–8192 字、`at-` 開頭、只含可見 ASCII）保存 ChatGPT 個人存取 Token，或 `{"clear":true}` 刪除；其他形狀 400。token 不回傳、不寫 log。 |
 | POST `/manage/codex-logout` | D-56：body 必須是 `{}`。在帳號目錄執行官方 `codex logout`，並刪除帳號登入檔與發給 Key 的副本；不影響已保存的 Token。 |
 
+`GET /manage/state` 新增 `usable_models`（D-59）：已登錄且裝置帳號可用的 model ID 陣列，只取自已讀到的帳號模型清單快取（不啟動 CLI 探索）；尚未讀到任何清單時為 null。設定精靈與主控台的測試模型選單、AI IDE 範例模型只列這些模型，null 或空集合時退回全部已登錄模型；模型登錄表本身不過濾。
+
 `GET /manage/state` 的 `auth.claude` 多 `token_set`（boolean，只表示有無保存），`auth.codex` 依 D-56 多 `mode`（`token`／`login`／null）、`token_set`、`login_set`（boolean，只表示有無設定），`ready` 為裝置帳號從檢查用目錄看到的狀態（ChatGPT 登入或個人存取 token 才算）；0.9.21 的 `keys` 已移除。推論錯誤新增 503 `profile_isolation`（找不到 Key 的隔離目錄）與 503 `session_isolation`（Key 的 `CODEX_HOME` 出現 AGENTS.md／AGENTS.override.md），都在啟動 CLI 前回傳、不計 calls_started。`/manage/settings` 的 `inference_resident` 只接受 0（常駐預熱停用），`capacity.warm_supported_providers` 為 `[]`。設定精靈 `login` 的 codex 開啟裝置帳號的登入（D-56，不需先建立 Key），claude 改開 `claude setup-token`；新增 action `claude-token`（body 只能是 `{"token"}`）保存同一共用 token。
 
 Windows 0.8.0 候選另加 `state.windows_onboarding` 及 POST `/manage/windows-onboarding/<action>`：

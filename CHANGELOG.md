@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.17：以 core 0.9.30 重新打包 Windows internal 安裝器，帶入測試模型只列可用模型。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.16：以 core 0.9.29 重新打包 Windows internal 安裝器，帶入 Cloudflare 授權與 Worker 部署合一（D-60）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.15：以 core 0.9.28 重新打包 Windows internal 安裝器，帶入 Key／Token 用詞統一。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.14：以 core 0.9.27 重新打包 Windows internal 安裝器，帶入帳號模型清單與牌價定期更新（D-59）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
@@ -16,6 +17,10 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.30] - 2026-12-08
+
+- 設定精靈「Key 與交付」與主控台的測試模型選單、AI IDE 範例模型只列裝置帳號可用的已登錄模型（D-59）；帳號清單尚未讀到時列全部已登錄模型。`GET /manage/state` 新增 `usable_models`，只取快取、不啟動 CLI。
 
 ## [0.9.29] - 2026-12-08
 

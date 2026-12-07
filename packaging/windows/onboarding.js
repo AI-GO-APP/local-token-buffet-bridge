@@ -139,8 +139,11 @@
     if (ob.power.unsupported?.length) el('ob-power-state').textContent += ' 未支援項目：' + ob.power.unsupported.join('、') + '；請依裝置確認休眠行為。';
     paintCloudflare('ob', ob, busy); paintCloudflare('st', ob, busy);
     el('ob-endpoint').value = ob.deployment.public_url ? ob.deployment.public_url + '/api/v1' : '';
-    const models = JSON.stringify(state.settings.models);
-    if (models !== lastModels) { lastModels = models; el('ob-model').innerHTML = state.settings.models.map(m => `<option value="${esc(m.id)}">${esc(m.id)}</option>`).join(''); el('ob-model').value = state.settings.models.find(m=>m.provider==='codex')?.id || state.settings.models[0]?.id; }
+    // D-59: offer registered models the device accounts can use; all registered ones until the lists are read.
+    const usable = state.usable_models ? state.settings.models.filter(m => state.usable_models.includes(m.id)) : [];
+    const testable = usable.length ? usable : state.settings.models;
+    const models = JSON.stringify(testable);
+    if (models !== lastModels) { lastModels = models; const chosen = el('ob-model').value; el('ob-model').innerHTML = testable.map(m => `<option value="${esc(m.id)}">${esc(m.id)}</option>`).join(''); el('ob-model').value = testable.some(m => m.id === chosen) ? chosen : testable.find(m=>m.provider==='codex')?.id || testable[0]?.id; }
     const verified = ob.verification;
     if (verified) el('ob-verification').textContent = verified.success ? `真 HTTPS 已取得 PONG；usage.cost = ${verified.cost_usd} USD（牌價估值）。` : `真 HTTPS 尚未通過：${verified.code}／HTTP ${verified.http_status ?? '—'}，不會自動重試。`;
     else el('ob-verification').textContent = '需取得 PONG 與數值型 usage.cost 才算通過；不自動重試。';

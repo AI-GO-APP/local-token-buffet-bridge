@@ -118,7 +118,7 @@ function showKey(value, allowed = ['claude','codex']) {
   $("new-key").value = value; $("copy-key").addEventListener("click", () => copy($("new-key").value)); $("key-done").addEventListener("click", closeModal);
   const button=document.createElement('button');button.className='secondary';button.textContent='複製給 AI IDE（含 Key）';
   button.addEventListener('click',()=>run(button,async()=>{
-    const model=state.settings.models.find(m=>m.provider==='codex' && allowed.includes(m.provider)) || state.settings.models.find(m=>allowed.includes(m.provider));
+    const model=usableModels().find(m=>m.provider==='codex' && allowed.includes(m.provider)) || usableModels().find(m=>allowed.includes(m.provider));
     if (!model) throw new Error('請先設定此 Key 可用的模型。');
     const info=await api('/manage/handoff?model='+encodeURIComponent(model.id));
     await copy(info.prompt.replace('LLM_BRIDGE_KEY 由擁有者另行提供；放入執行環境的 secret 設定。','LLM_BRIDGE_KEY='+$("new-key").value));
@@ -160,7 +160,7 @@ function renderIntegration() {
   renderPublicEndpoint();
   $("integration-endpoint").value = state.endpoint;
   $("integration-transport").textContent = $("transport-state").textContent;
-  const models = state.settings.models;
+  const models = usableModels();
   updateHTML("integration-models", models.length ? models.map(m => `<div class="integration-model"><div><strong>${esc(m.provider === "claude" ? "Claude" : "Codex")}</strong><code>${esc(m.id)}</code></div>${badge(state.auth[m.provider]?.ready ? "CLI 已登入" : "CLI 未就緒", state.auth[m.provider]?.ready ? "" : "warning")}<button class="secondary compact" data-copy-model="${esc(m.id)}">複製模型 ID</button></div>`).join("") : empty("尚未設定模型", "請先到模型管理登錄模型。"));
   const selected = $("example-model").value;
   updateHTML("example-model", models.map(m => `<option value="${esc(m.id)}">${esc(m.id)}</option>`).join(""));
@@ -202,10 +202,15 @@ $("copy-integration").addEventListener("click", e => run(e.currentTarget,async (
   await copy(info.prompt);
 }));
 let testingConnection = false;
+// D-59: registered models the device accounts can use (all registered ones until the lists are read).
+function usableModels() {
+  const usable = state.usable_models ? state.settings.models.filter(m => state.usable_models.includes(m.id)) : [];
+  return usable.length ? usable : state.settings.models;
+}
 function renderTestModels() {
   if (testingConnection) return;
   for (const provider of ["claude", "codex"]) {
-    const id = `test-model-${provider}`, models = state.settings.models.filter(m => m.provider === provider), selected = $(id).value;
+    const id = `test-model-${provider}`, models = usableModels().filter(m => m.provider === provider), selected = $(id).value;
     updateHTML(id, models.length ? models.map(m => `<option value="${esc(m.id)}">${esc(m.id)}</option>`).join("") : '<option value="">尚未設定模型</option>');
     if (models.some(m => m.id === selected)) $(id).value = selected;
   }

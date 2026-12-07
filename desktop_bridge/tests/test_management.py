@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import threading
 import urllib.error
 import urllib.request
@@ -345,3 +346,28 @@ def test_auth_status_never_reads_the_owner_cli_login(tmp_path, monkeypatch):
         assert [p for p, _ in seen] == ["claude", "codex"]
         assert {profile.profile_id for _, profile in seen} == {"0" * 32}
     finally: store.close()
+
+def test_state_lists_usable_models_from_cached_lists_only(console):
+    manager, _ = console
+    calls = []
+    class Catalog:
+        def __init__(self): self.rows = None
+        def cached_account_models(self): calls.append(1); return self.rows
+    manager.runtime.models = catalog = Catalog()
+    assert request(manager)[1]["usable_models"] is None  # Lists not read yet: the UI offers every registered model.
+    catalog.rows = [{"id": "openai/gpt-6-luna"}, {"id": "anthropic/claude-haiku-4.5"}]
+    assert request(manager)[1]["usable_models"] == ["openai/gpt-6-luna", "anthropic/claude-haiku-4.5"]
+    def broken(): raise RuntimeError("boom")
+    catalog.cached_account_models = broken
+    assert request(manager)[1]["usable_models"] is None
+    assert len(calls) == 2
+
+
+def test_test_model_pickers_offer_only_usable_models():
+    root = Path(__file__).resolve().parents[2]
+    app = (root / "desktop_bridge/web/app.js").read_text(encoding="utf-8")
+    assert "function usableModels()" in app and "state.usable_models.includes(m.id)" in app
+    assert "usableModels().filter(m => m.provider === provider)" in app  # Console "測試模型".
+    for name in ("packaging/windows/onboarding.js", "desktop_bridge/web/macos-onboarding.js"):
+        wizard = (root / name).read_text(encoding="utf-8")
+        assert "state.usable_models.includes(m.id)" in wizard and "el('ob-model').innerHTML = testable.map" in wizard, name
