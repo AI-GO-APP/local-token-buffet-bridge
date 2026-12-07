@@ -21,9 +21,11 @@ from .process import Child, check_cancel
 from .execution_budget import current, check, timed, locked
 
 
-def environment(key_profile=None, provider=None):
+def environment(key_profile=None, provider=None, settings=None):
     """Allowlisted child environment. With a key profile, every per-user CLI
-    location points into that key's profile; the owner's own homes are never used."""
+    location points into that key's profile; the owner's own homes are never used.
+    Codex children also get the device Codex account (D-56); ``settings`` lets copy mode
+    refresh that account before handing it out."""
     allowed={'PATH','PATHEXT','SYSTEMROOT','WINDIR','COMSPEC','TEMP','TMP','USERPROFILE','HOME',
              'USER','APPDATA','LOCALAPPDATA','PROGRAMFILES','PROGRAMFILES(X86)','PROGRAMW6432',
              'COMMONPROGRAMFILES','COMMONPROGRAMFILES(X86)','OS','SYSTEMDRIVE',
@@ -38,6 +40,13 @@ def environment(key_profile=None, provider=None):
             try:token=secret.load_named(key_profile.directory,secret.CLAUDE_TOKEN)
             except (OSError,ValueError):token=""  # Unreadable token: not ready, never a fallback login.
             if token: env["CLAUDE_CODE_OAUTH_TOKEN"]=token
+        elif provider=="codex":
+            from . import device_accounts
+            refresh=None
+            if settings is not None:
+                refresh=lambda: refresh_codex_account(settings,key_profile.directory)
+            margin=device_accounts.REFRESH_MARGIN_S+(settings.get("timeout_s") if settings is not None else 0)
+            env.update(device_accounts.attach_codex(key_profile,refresh=refresh,margin=margin))
     return env
 
 
@@ -120,7 +129,7 @@ def status(provider,settings,timeout=20,*,cancel=None,cwd=None,key_profile=None)
     shared setup-token, Codex via the key's own login), never the owner's CLI login."""
     try:
         if budget:=current():timeout=min(timeout,budget.remaining())
-        env=environment(key_profile,provider)
+        env=environment(key_profile,provider,settings)
         if key_profile is not None and provider=="claude" and "CLAUDE_CODE_OAUTH_TOKEN" not in env:
             return {"provider":provider,"ready":False,"method":"尚未設定 Claude 長效 token"}
         if key_profile is not None and cwd is None: cwd=str(key_profile.home)
@@ -142,7 +151,9 @@ def status(provider,settings,timeout=20,*,cancel=None,cwd=None,key_profile=None)
             methods={"claude.ai","oauth_token"} if key_profile is not None else {"claude.ai"}
             return {"provider":provider,"ready":bool(data.get("loggedIn")) and data.get("authMethod") in methods,
                     "method":data.get("authMethod"),"plan":data.get("subscriptionType")}
-        return {"provider":provider,"ready":returncode==0 and "ChatGPT" in raw,"method":"ChatGPT" if "ChatGPT" in raw else "其他／未登入"}
+        # Subscription only: a ChatGPT login or a ChatGPT personal access token (D-56); never an API key.
+        method="ChatGPT" if "ChatGPT" in raw else "personal access token" if "personal access token" in raw else None
+        return {"provider":provider,"ready":returncode==0 and method is not None,"method":method or "其他／未登入"}
     except BridgeError:
         if cancel is not None:raise
         check()
@@ -283,8 +294,13 @@ def auth_generation(provider, settings, key_profile=None):
         home = key_profile.codex if provider == "codex" else key_profile.claude
     else:
         home = Path(os.environ.get("CODEX_HOME") or Path.home()/".codex") if provider == "codex" else Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home()/".claude")
-    paths = [home/("auth.json" if provider == "codex" else ".credentials.json"),
-             home/("config.toml" if provider == "codex" else "settings.json")]
+    if provider == "codex" and key_profile is not None:
+        # D-56: the device account decides the login; a key's linked or copied auth.json follows it.
+        from . import device_accounts
+        paths = [*device_accounts.generation_paths(key_profile.directory), home/"config.toml"]
+    else:
+        paths = [home/("auth.json" if provider == "codex" else ".credentials.json"),
+                 home/("config.toml" if provider == "codex" else "settings.json")]
     if provider == "claude":
         if key_profile is None:
             paths.append(Path.home()/".claude.json")
@@ -311,7 +327,7 @@ def list_codex_models(settings, key_profile=None):
         budget=current()
         deadline=time.monotonic()+min(8,budget.remaining()) if budget else time.monotonic()+8
         command=codex_command(settings) if key_profile is None else codex_command(settings,key_profile=key_profile)
-        child = Child(command, cwd, environment(key_profile,"codex"))
+        child = Child(command, cwd, environment(key_profile,"codex",settings))
         messages = queue.Queue(maxsize=128)
         overflow = threading.Event()
         def reader():
@@ -537,13 +553,13 @@ def call_codex(spec,settings,cancel,cwd,*,session=None,profile=None):
         ready=inference_status('codex',settings,cancel,cwd,key_profile=key_profile)['ready']
     check()
     if not ready:
-        raise BridgeError(503,"provider_authentication","這把 key 的 Codex 尚未登入 ChatGPT 訂閱，請在本機管理介面完成登入。")
+        raise BridgeError(503,"provider_authentication","裝置的 Codex 帳號尚未登入 ChatGPT 訂閱或設定存取 token，請在本機管理介面完成。")
     from .codex_session import CodexSession
     deadline=time.monotonic()+settings.get("timeout_s")
     if session is None:
         command = (codex_command(settings,profile=profile.name,cancel=cancel,key_profile=key_profile) if profile.name == MINIMAL
                    else codex_command(settings,key_profile=key_profile))
-        session=CodexSession(command,cwd,environment(key_profile,"codex"),cancel,
+        session=CodexSession(command,cwd,environment(key_profile,"codex",settings),cancel,
                              max(.001,deadline-time.monotonic()),profile=profile.name)
     def send(method,params=None,notification=False):
         return session.send(method,params or {},cancel,deadline,notification=notification)
@@ -614,8 +630,67 @@ def call_codex(spec,settings,cancel,cwd,*,session=None,profile=None):
         session.close()
 
 
+def refresh_codex_account(settings, directory):
+    """Copy mode only (D-56): let Codex itself refresh the device account's token, serialized by
+    the caller, before a copy is handed to a key. Uses the official app-server account/read."""
+    from . import device_accounts
+    account=device_accounts.account_profile(directory)
+    with tempfile.TemporaryDirectory(prefix="aigo-account-",dir=account.ensure().work) as cwd:
+        child=Child(codex_command(settings,key_profile=account),cwd,environment(account,"codex"))
+        lines=queue.Queue(maxsize=256)
+        def reader():
+            try:
+                while True:
+                    line=child.proc.stdout.readline(1_000_001)
+                    if not line:break
+                    lines.put(line,timeout=5)
+            except (OSError,ValueError,queue.Full):pass
+            finally:
+                try:lines.put_nowait(b"")
+                except queue.Full:pass
+        threading.Thread(target=reader,daemon=True).start()
+        threading.Thread(target=lambda:child.proc.stderr.read(),daemon=True).start()
+        try:
+            def send(value):
+                child.proc.stdin.write(json.dumps(value).encode()+b"\n");child.proc.stdin.flush()
+            def answer(ident,limit):
+                end=time.monotonic()+limit
+                while (left:=end-time.monotonic())>0:
+                    try:line=lines.get(timeout=min(.2,left))
+                    except queue.Empty:continue
+                    if not line:return False
+                    try:message=json.loads(line)
+                    except ValueError:continue
+                    if isinstance(message,dict) and message.get("id")==ident:return "result" in message
+                return False
+            send({"id":1,"method":"initialize","params":{"clientInfo":{"name":"aigo_account_refresh","version":"1.0"}}})
+            if not answer(1,15):return False
+            send({"method":"initialized","params":{}})
+            send({"id":2,"method":"account/read","params":{"refreshToken":True}})
+            return answer(2,30)
+        except (OSError,ValueError):return False
+        finally:child.close()
+
+
+def codex_logout(settings, directory, timeout=30):
+    """Official `codex logout` inside the device account profile (D-56); never the owner's ~/.codex."""
+    from . import device_accounts
+    account=device_accounts.account_profile(directory)
+    try:
+        subprocess.run([executable("codex",settings),"logout"],capture_output=True,timeout=timeout,
+                       cwd=str(account.ensure().home),env=environment(account,"codex"),
+                       stdin=subprocess.DEVNULL,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    except (BridgeError,OSError,subprocess.TimeoutExpired):pass
+    # Whatever the CLI did, the device login is gone afterwards: no key may keep using it.
+    for name in device_accounts.LINKED:
+        try:(account.codex/name).unlink()
+        except FileNotFoundError:pass
+    device_accounts.detach_all(directory)
+
+
 def open_codex_login(settings, key_profile):
-    """Open a new console running `codex login` inside one key's profile; the owner signs in.
+    """Open a new console running `codex login` inside a profile (D-56: the device account
+    profile); the owner signs in.
 
     Never drives an existing CLI window and never touches the owner's own Codex login.
     """

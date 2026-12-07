@@ -7,8 +7,8 @@
 | 事件 | 需重新授權什麼 | endpoint／client key |
 |---|---|---|
 | Bridge 關閉、升級、電腦重啟 | 通常無；原資料須保留 | 不變。 |
-| Claude／Codex 登入 token 過期／撤銷 | 該 CLI 由使用者重新登入；先 pause／wait-idle | 不變，未登入來源暫時回認證錯誤。 |
-| 同 Windows 使用者切換 Claude／Codex 訂閱帳號 | 該供應商 CLI 的新帳號；不重配 Cloudflare | 不變，後續工作使用新登入的額度。 |
+| Claude／Codex 登入 token 過期／撤銷 | 在管理台重新設定 Bridge 的裝置帳號（Claude 貼新 setup-token；Codex 重新登入或換 token）；先 pause／wait-idle | 不變，未登入來源暫時回認證錯誤。 |
+| 同 Windows 使用者切換 Claude／Codex 訂閱帳號 | D-56：Bridge 的帳號屬於裝置、不屬於 KEY，也不是你終端機的登入；在管理台換 setup-token、Codex 登出後重新登入或換 token。不重配 Cloudflare | 不變，同一批 KEY 的後續工作使用新帳號的額度。 |
 | Cloudflare CLI 的部署登入過期／切換操作者 | 部署時重新取得原綁定 account 的管理權限 | 不變；日常裝置 relay 不靠部署 OAuth。工具拒絕改到另一帳戶。 |
 | 裝置 transport key 遺失／DPAPI 無法解密 | 原 Cloudflare owner 管理權限，repair-device-key | 保留原 DB／URL，僅 transport key 更新。 |
 | 更換 Windows 使用者、刪除使用者 profile、重灌 | 授權恢復原 DB，原 Cloudflare owner 重配 DPAPI；新 OS 使用者自己登入供應商 | 恢復同一設定檔才可保留原 URL／key；全新空資料目錄會產生新裝置。 |

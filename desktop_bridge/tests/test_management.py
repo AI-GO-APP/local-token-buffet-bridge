@@ -288,24 +288,37 @@ def test_probe_error_classification_is_sanitized(monkeypatch,status,body,expecte
     assert 'secret' not in json.dumps(result)
 
 
-def test_shared_claude_token_and_per_key_codex_login(console, monkeypatch):
+def test_shared_claude_token_and_device_codex_account(console, monkeypatch):
     manager, _ = console
-    saved, opened = [], []
-    monkeypatch.setattr("desktop_bridge.management.secret.save_named", lambda d, name, value: saved.append(value))
-    monkeypatch.setattr("desktop_bridge.management.secret.load_named", lambda d, name: saved[-1] if saved else "")
+    saved, opened, cleared, logouts = [], [], [], []
+    monkeypatch.setattr("desktop_bridge.management.secret.save_named", lambda d, name, value: saved.append((name, value)))
+    monkeypatch.setattr("desktop_bridge.management.secret.delete_named", lambda d, name: cleared.append(name))
+    monkeypatch.setattr("desktop_bridge.management.secret.load_named", lambda d, name: next((v for n, v in reversed(saved) if n == name), ""))
+    monkeypatch.setattr("desktop_bridge.device_accounts.secret.load_named", lambda d, name: next((v for n, v in reversed(saved) if n == name), ""))
     monkeypatch.setattr("desktop_bridge.management.providers.open_codex_login", lambda s, profile: opened.append(profile.profile_id))
+    monkeypatch.setattr("desktop_bridge.management.providers.codex_logout", lambda s, d: logouts.append(d))
     assert request(manager, "/manage/claude-token", {"token": " sk-ant-oat01-" + "x" * 40 + " "})[0] == 200
-    assert saved == ["sk-ant-oat01-" + "x" * 40]
+    assert saved == [("claude-oauth-token", "sk-ant-oat01-" + "x" * 40)]
     assert request(manager, "/manage/claude-token", {"token": "y" * 40, "extra": 1})[0] == 400
     state = request(manager)[1]
     assert state["auth"]["claude"]["token_set"] is True
+    assert state["auth"]["codex"]["token_set"] is False and state["auth"]["codex"]["login_set"] is False
     assert "sk-ant" not in json.dumps(state)
-    codex_key = request(manager, "/manage/keys/create", {"label": "codex", "providers": ["codex"], "rpm": 10})[1]["id"]
-    claude_key = request(manager, "/manage/keys/create", {"label": "claude", "providers": ["claude"], "rpm": 10})[1]["id"]
-    assert request(manager, "/manage/keys/codex-login", {"id": codex_key})[0] == 200
-    assert opened == [next(k["profile_id"] for k in manager.store.keys() if k["id"] == codex_key)]
-    assert request(manager, "/manage/keys/codex-login", {"id": claude_key})[0] == 400
-    assert request(manager, "/manage/keys/codex-login", {"id": "../x"})[0] == 400
+    # One device Codex account, never a key's profile; the old per-key route is gone.
+    assert request(manager, "/manage/codex-login", {})[0] == 200
+    assert opened == ["c0de" + "0" * 28]
+    assert request(manager, "/manage/codex-login", {"id": "x"})[0] == 400
+    assert request(manager, "/manage/keys/codex-login", {"id": "x"})[0] == 400
+    # Plan B: a ChatGPT personal access token, validated, never echoed.
+    for bad in ("sk-" + "x" * 40, "at-", "at-" + "x" * 20 + " y", 5, "at-" + "x" * 9000):
+        assert request(manager, "/manage/codex-token", {"token": bad})[0] == 400
+    assert request(manager, "/manage/codex-token", {"token": " at-" + "z" * 40 + "\n"})[0] == 200
+    assert saved[-1] == ("codex-access-token", "at-" + "z" * 40)
+    state = request(manager)[1]
+    assert state["auth"]["codex"]["token_set"] is True and "at-zz" not in json.dumps(state)
+    assert request(manager, "/manage/codex-token", {"clear": True})[0] == 200 and cleared == ["codex-access-token"]
+    assert request(manager, "/manage/codex-token", {"clear": True, "token": "at-x"})[0] == 400
+    assert request(manager, "/manage/codex-logout", {})[0] == 200 and logouts == [manager.store.directory]
 
 
 def test_auth_status_never_reads_the_owner_cli_login(tmp_path, monkeypatch):
@@ -317,8 +330,9 @@ def test_auth_status_never_reads_the_owner_cli_login(tmp_path, monkeypatch):
     monkeypatch.setattr(management.providers, "status", status)
     store = Store(tmp_path)
     try:
-        kid, _ = store.create_key("codex", ["codex"])
+        store.create_key("codex", ["codex"])
         values = management.auth_status(store)
-        assert values["codex"] == {"provider": "codex", "ready": True, "keys": {kid: True}}
-        assert all(profile is not None for _, profile in seen)
+        assert values["codex"] == {"ready": True, "mode": None}
+        assert [p for p, _ in seen] == ["claude", "codex"]
+        assert {profile.profile_id for _, profile in seen} == {"0" * 32}
     finally: store.close()

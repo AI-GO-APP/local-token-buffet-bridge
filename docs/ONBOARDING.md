@@ -32,7 +32,7 @@ codex login
 codex login status
 ```
 
-選 ChatGPT 訂閱登入，不選 API key。瀏覽器 callback 受限時，官方另有 `codex login --device-auth`；由本人啟用並完成，不把 auth.json 提供給 Bridge／發布者。精靈只呼叫 `login status` 判斷來源，不以狀態檢查假裝已驗證模型／額度；最終 HTTPS 合成 POST 才證明當下可呼叫。
+選 ChatGPT 訂閱登入，不選 API key。瀏覽器 callback 受限時，官方另有 `codex login --device-auth`；由本人啟用並完成，不把 auth.json 提供給 Bridge／發布者。上面是你自己終端機的登入；Bridge 推論用的是裝置帳號（D-56）：精靈或管理台「Codex」設定的「開啟登入」會在 Bridge 的帳號目錄另開官方 `codex login`，所有 KEY 共用，不讀你的 `~/.codex`。精靈只呼叫 `login status` 判斷來源，不以狀態檢查假裝已驗證模型／額度；最終 HTTPS 合成 POST 才證明當下可呼叫。
 
 Claude Code：依 [官方安裝說明](https://code.claude.com/docs/en/setup) 安裝，再使用 [CLI auth 指令](https://code.claude.com/docs/en/cli-reference)：
 
