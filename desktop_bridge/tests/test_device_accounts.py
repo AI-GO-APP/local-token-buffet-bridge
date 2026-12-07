@@ -181,3 +181,18 @@ def test_token_lengths_match_between_api_and_storage(tmp_path):
     assert accounts.access_token(tmp_path) == long_token
     with pytest.raises(ValueError): secret.save_named(tmp_path, secret.CLAUDE_TOKEN, "s" * 1025)
     with pytest.raises(ValueError): secret.save_named(tmp_path, secret.CODEX_TOKEN, "at-" + "k" * 8190)
+
+
+def test_console_sets_device_accounts_from_settings_and_wizard():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    html = (root / "desktop_bridge/web/index.html").read_text(encoding="utf-8")
+    script = (root / "desktop_bridge/web/app.js").read_text(encoding="utf-8")
+    for provider in ("claude", "codex"):
+        assert f'id="settings-{provider}-account"' in html and f'id="settings-{provider}-status"' in html
+        assert f'$("settings-{provider}-account").addEventListener' in script
+    assert "工作空間" not in html  # workspaces are not a feature yet; no decorative switcher or label
+    for wizard in ("packaging/windows/onboarding.js", "desktop_bridge/web/macos-onboarding.js"):
+        text = (root / wizard).read_text(encoding="utf-8")
+        assert "登入 Codex 裝置帳號" in text and "為這把 KEY 登入 Codex" not in text
+        assert "（選用）" not in text and "codex login" not in text  # Codex and Claude are equal sources

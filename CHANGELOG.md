@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.11：以 core 0.9.24 重新打包 Windows internal 安裝器，帶入管理台模型帳號卡片與精靈文案修正。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.10：以 core 0.9.23 重新打包 Windows internal 安裝器，帶入裝置層級的 LLM 帳號（D-56）。安裝器更新不部署 Worker，沿用原 URL／device／KEY；0.9.21 已在某把 KEY 登入的 Codex 自動沿用為裝置帳號。
 - Windows 0.9.9：以 core 0.9.22 重新打包 Windows internal 安裝器，帶入 OpenRouter 牌價與用量回傳對齊（D-55）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.8：以 core 0.9.21 重新打包 Windows internal 安裝器，帶入每把 KEY 的 CLI 隔離目錄（R-32／D-54）。安裝器更新不部署 Worker，沿用原 URL／device／KEY；升級後既有 KEY 須各自登入一次 Codex、Claude 須貼上長效 token。
@@ -10,6 +11,12 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.24] - 2026-12-07
+
+- 管理台「連線與設定」新增「模型帳號」卡片：直接設定 Claude 長效 token 與 Codex 裝置帳號（D-56），狀態與總覽的模型來源同步；不需經過設定精靈。
+- 設定精靈第 2 步：Codex 與 Claude Code 列為同等來源（移除 Claude 的「選用」與「預設使用 Codex」），Codex 改為登入裝置帳號，不再提示在自己的終端機執行 `codex login`（那會改動擁有者本機 CLI 的登入）。
+- 移除側欄裝飾用的「本機工作空間」區塊與「工作空間」導覽標題／麵包屑；工作空間（一個空間含多把 KEY）尚未實作，與每把 KEY 的隔離目錄（D-54）無關。
 
 ## [0.9.23] - 2026-12-07
 
