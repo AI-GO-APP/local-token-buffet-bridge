@@ -1,13 +1,13 @@
 # 交給你的 AI agent
 
-Windows 的 [安裝 onboarding](ONBOARDING.md) 與 Mac 的 [原生五步設定](MACOS-SETUP.md) 另提供依實際安裝路徑生成的 AI IDE prompt。部署協作者是使用者選定的 AI IDE，不呼叫本地模型 CLI 當部署 agent；CLI 只用於官方授權／狀態／推論服務。新安裝的電源權限必須本人明確同意，不能因文件含指令就自動取消 owner 電腦鎖定。完成者日常啟動不重跑；CI/CD／Release 見產品入口。
+Windows 的 [安裝 onboarding](ONBOARDING.md) 與 Mac 的 [原生四步設定](MACOS-SETUP.md) 另提供依實際安裝路徑生成的 AI IDE prompt。部署協作者是使用者選定的 AI IDE，不呼叫本地模型 CLI 當部署 agent；CLI 只用於官方授權／狀態／推論服務。新安裝的電源權限必須本人明確同意，不能因文件含指令就自動取消 owner 電腦鎖定。完成者日常啟動不重跑；CI/CD／Release 見產品入口。
 
 這份 prompt 是使用者可複製的安裝請求範本；文件本身不授權部署。適用 Windows Setup、Mac Release source ZIP、repo 或既有安裝。Windows 的文件位於 frozen runtime 的 `_internal` 資源內，CLI 在同一版本的 `current/aigo-bridge.exe`；原始碼安裝由 source-install.json 尋找位置，不假設舊 ZIP 的 BYO-Setup 永遠存在。
 
 ```text
 請協助安裝與啟用 Local Token Buffet Bridge。先讀 AGENTS.md、docs/README.md、skills/byo-cloudflare/SKILL.md、docs/BYO-QUICKSTART.md、docs/DEVICE-IDENTITY.md。所有規格／schema／API／設計／決策／驗收以 repo 文件為準，不從聊天記憶猜測。
 
-先辨識 OS、來源安裝／舊 ZIP／Windows Velopack Setup 及既有 profile。Windows 新安裝優先 Setup，CLI 是實際安裝目錄 current/aigo-bridge.exe。你若在 Claude／Codex 等桌面 App 的沙箱內，Setup 與首次啟動必須在沙箱外執行（請我用檔案總管執行，或用沙箱外的程序執行），因為沙箱會把 AppData 重導到 App 自己的 Packages\…\LocalCache。完成後從沙箱外確認安裝目錄與捷徑目標不在 Packages\ 下；先 version 確認 package，然後 setup，或 byo doctor／plan／deploy。所有指令沿用同一 data-dir，不把原始碼 clone 當永久安裝路徑。repo source 安裝依 CROSS-PLATFORM-INSTALL，用 source-install.json 的專用 Python、app、data_dir；舊 ZIP 才用 Install.ps1 與 BYO-Setup。Mac 優先從 macos-source-v… Release 下載現行 BYO ZIP 與 SHA256，驗 hash、解壓，Python 3.12+ 執行 Install.command／tools/install.py；讀 source-install.json，再開 Bridge.command 進五步原生精靈。Mac 依 MACOS-SETUP／MACOS-RELEASE 與獨立實機報告判定，不能用 Windows 結果宣稱通過；不使用歷史 desktop-macos 包。
+先辨識 OS、來源安裝／舊 ZIP／Windows Velopack Setup 及既有 profile。Windows 新安裝優先 Setup，CLI 是實際安裝目錄 current/aigo-bridge.exe。你若在 Claude／Codex 等桌面 App 的沙箱內，Setup 與首次啟動必須在沙箱外執行（請我用檔案總管執行，或用沙箱外的程序執行），因為沙箱會把 AppData 重導到 App 自己的 Packages\…\LocalCache。完成後從沙箱外確認安裝目錄與捷徑目標不在 Packages\ 下；先 version 確認 package，然後 setup，或 byo doctor／plan／deploy。所有指令沿用同一 data-dir，不把原始碼 clone 當永久安裝路徑。repo source 安裝依 CROSS-PLATFORM-INSTALL，用 source-install.json 的專用 Python、app、data_dir；舊 ZIP 才用 Install.ps1 與 BYO-Setup。Mac 優先從 macos-source-v… Release 下載現行 BYO ZIP 與 SHA256，驗 hash、解壓，Python 3.12+ 執行 Install.command／tools/install.py；讀 source-install.json，再開 Bridge.command 進四步原生精靈。Mac 依 MACOS-SETUP／MACOS-RELEASE 與獨立實機報告判定，不能用 Windows 結果宣稱通過；不使用歷史 desktop-macos 包。
 
 我要 BYO Cloudflare，使用我自己的帳戶為此裝置部署專屬 Worker。先查 status 與本機 Wrangler 登入；多個帳戶且未指定才請我選，不索取／貼出 token 或 Global API key。明確目標後，我授權部署與配對本專案，不購買方案或網域。用 plan 產生可檢查的專案，再 deploy；不直接部署 repo wrangler 範本，不用歷史報告網址或發布者憑證。
 

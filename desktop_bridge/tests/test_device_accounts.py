@@ -196,3 +196,21 @@ def test_console_sets_device_accounts_from_settings_and_wizard():
         text = (root / wizard).read_text(encoding="utf-8")
         assert "登入 Codex 裝置帳號" in text and "為這把 Key 登入 Codex" not in text
         assert "（選用）" not in text and "codex login" not in text  # Codex and Claude are equal sources
+
+
+def test_cloudflare_authorization_and_worker_deploy_share_one_place():
+    """D-60: one wizard step and the Settings card authorize Cloudflare and deploy the Worker."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    html = (root / "desktop_bridge/web/index.html").read_text(encoding="utf-8")
+    assert '<h2>Cloudflare Worker</h2>' in html and 'id="cloudflare-worker-setup"' in html
+    assert 'id="manual-connection" open' in html and 'id="pair-relay"' in html  # Manual setup still reachable.
+    for wizard in ("packaging/windows/onboarding.js", "desktop_bridge/web/macos-onboarding.js"):
+        text = (root / wizard).read_text(encoding="utf-8")
+        assert "['插電與休眠','訂閱授權','Cloudflare Worker','Key 與交付']" in text
+        assert text.count('data-ob-panel="') == 4 and "${cloudflareFields('ob')}" in text
+        assert "授權 Cloudflare 並部署 Worker" in text and "Worker 入口" not in text
+        for prefix in ("ob", "st"):
+            assert "paintCloudflare('" + prefix + "', ob, busy)" in text
+        assert "bindAny('st-login-cloudflare'" in text and "bindAny('st-deploy'" in text
+        assert "Math.min(3, next)" in text and "step === 3" in text

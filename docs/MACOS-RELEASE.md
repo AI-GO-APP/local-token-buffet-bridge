@@ -17,7 +17,7 @@ Mac 現行渠道為 `macos-source-v<Mac VERSION>` 的 GitHub Release。它交付
 1. 在 [Releases](https://github.com/AI-GO-APP/local-token-buffet-bridge/releases) 選 `macos-source-v…`，下載 `aigo-llm-bridge-macos-source-<version>.zip`、其 `.sha256` 及 `macos-source-manifest.json`。不要選歷史 desktop-macos 包。
 2. 在下載目錄執行 `shasum -a 256 -c <下載的zip>.sha256`；必須 OK。manifest 的 version／commit／sha256 對應該 Release 來源。
 3. 解壓，在 `aigo-llm-bridge` 目錄開 Terminal，執行 `sh Install.command`（或 `python3 tools/install.py`）。可明確指定 `--install-root`，不需要 sudo。不繞過作業系統安全提示；若 Finder 無法直接執行，使用上述可檢查的 Terminal 指令。
-4. 開啟安裝目錄 `Bridge.command`，依 [Mac 五步設定](MACOS-SETUP.md) 完成本人 CLI、Cloudflare、自有 Worker、電源同意與真 HTTPS／Key 交付。只有已完成者日常啟動才略過。完整資料位置與 CLI 見 [source 安裝](CROSS-PLATFORM-INSTALL.md)。
+4. 開啟安裝目錄 `Bridge.command`，依 [Mac 四步設定](MACOS-SETUP.md) 完成本人 CLI、Cloudflare、自有 Worker、電源同意與真 HTTPS／Key 交付。只有已完成者日常啟動才略過。完整資料位置與 CLI 見 [source 安裝](CROSS-PLATFORM-INSTALL.md)。
 
 `source-install.json` 的 `source_commit` 取自 ZIP 內 `source-release.json`；解壓位置即使位於其他 git repo 內也不會誤記外層 commit（0.9.6-mac.1 起）。
 
@@ -39,7 +39,7 @@ BRIDGE_APP="$("$BRIDGE_PY" -c 'import json,sys; print(json.load(open(sys.argv[1]
 ## 維護者發布
 
 1. 新增 R／D 與 QA，更新 VERSION／常數／CHANGELOG、Mac 操作與雙平台入口；Windows release-target／policy 不跟著改。
-2. 本機跑維護閘門、真 Cocoa 六頁與五步畫面、原生剪貼簿／CSV／視窗關閉後服務、全機互斥與乾淨停止。首次權限／登入使用 fake 或本人操作，不改 owner 電源／鎖定來驗收。
+2. 本機跑維護閘門、真 Cocoa 六頁與四步畫面、原生剪貼簿／CSV／視窗關閉後服務、全機互斥與乾淨停止。首次權限／登入使用 fake 或本人操作，不改 owner 電源／鎖定來驗收。
 3. PR 以 main 為基底，所有必要 CI 通過後合併。Mac `byo-source` 會建現行 BYO 包、從 ZIP 實際安裝並驗服務／互斥／停止；legacy verify 僅為歷史回歸，不是發布包。
 4. 在合併的 clean main 執行 `Mac BYO source release`（`macos-source-release.yml`，workflow_dispatch）。它重新跑 Mac 驗收、核對 commit／version／dirty=false／redistributable／hash，再建立不可覆寫的 Mac Release。相同版本已存在時應核對原 bytes，不能刪除或覆寫 Release 來規避錯誤。
 5. 匿名下載公開四個附件，驗 hash／來源，從下載 ZIP 在 Mac 實際安裝及啟停。更新 owner 既有安裝並驗原設定／Key／URL、真外部 HTTPS／成本；測試 Key 撤銷，owner Key 保留。

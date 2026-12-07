@@ -51,7 +51,7 @@ def acceptance(window,api,directory,value):
         wait(lambda:window.evaluate_js("Boolean(document.querySelector('#windows-onboarding') && state?.windows_onboarding)"))
         wait(lambda:window.evaluate_js("document.querySelector('#windows-onboarding').open === state.windows_onboarding.required"))
         checks['onboarding_first_launch_or_daily_bypass']=True
-        checks['onboarding_five_steps_rendered']=bool(window.evaluate_js("document.querySelectorAll('[data-ob-panel]').length === 5"))
+        checks['onboarding_four_steps_rendered']=bool(window.evaluate_js("document.querySelectorAll('[data-ob-panel]').length === 4 && !!document.querySelector('#st-deploy')"))
         checks['onboarding_consent_defaults_off']=bool(window.evaluate_js("!document.querySelector('#ob-power-consent').checked && !document.querySelector('#ob-deploy-consent').checked"))
         # Close the test renderer's modal only; no completion flag/power/Cloud mutation.
         window.evaluate_js("document.querySelector('#windows-onboarding').close();")

@@ -180,7 +180,7 @@ def main():
                         snapshot(window, output / name)
                         results['screens'].append(name)
                         window.run_js('delete state.windows_release')
-                        for panel in range(5):
+                        for panel in range(4):
                             window.run_js('document.querySelector("#macos-onboarding").showModal(); document.querySelector(\'[data-ob-step="' + str(panel) + '"]\').click()')
                             name = f'macos-onboarding-{panel + 1}-{theme}-{width}.png'
                             snapshot(window, output / name)
