@@ -242,7 +242,7 @@ def main(argv=None):
                 if args.handoff:result['integration']=integration(store,args.model,args.providers,token)
             else:
                 if not args.key_id or not any(k['id']==args.key_id for k in store.keys()):
-                    raise SetupError('請以 --key-id 指定此裝置存在的 key ID（不是明文 key）。')
+                    raise SetupError('請以 --key-id 指定此裝置存在的 Key ID（不是明文 Key）。')
                 if args.action=='key-rotate':
                     allowed=json.loads(next(k for k in store.keys() if k['id']==args.key_id)['providers'])
                     if args.handoff:integration(store,args.model,allowed)

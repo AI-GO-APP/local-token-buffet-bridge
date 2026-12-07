@@ -11,20 +11,20 @@ Windows 的 [安裝 onboarding](ONBOARDING.md) 與 Mac 的 [原生五步設定](
 
 我要 BYO Cloudflare，使用我自己的帳戶為此裝置部署專屬 Worker。先查 status 與本機 Wrangler 登入；多個帳戶且未指定才請我選，不索取／貼出 token 或 Global API key。明確目標後，我授權部署與配對本專案，不購買方案或網域。用 plan 產生可檢查的專案，再 deploy；不直接部署 repo wrangler 範本，不用歷史報告網址或發布者憑證。
 
-既有安裝保留 device_id、Worker 名稱、固定 URL、API KEY、metadata 與平台配對憑證（Windows DPAPI／Mac 登入 Keychain）。Windows 日常程式更新用 update check／apply／status，不需重佈署 Worker；舊 ZIP 接管依 WINDOWS-INSTALL-UPDATE 的 adopt 流程。不要因重新登入而重建入口或輪替 KEY。Mac 更新依 MACOS-RELEASE 先 pause／wait-idle／停止，再以新來源更新相同 install-root／data-dir，驗原 KEY／URL／模型／容量保留。Mac／Cloud 不屬於 Windows 更新的附帶工作。
+既有安裝保留 device_id、Worker 名稱、固定 URL、Key、metadata 與平台配對憑證（Windows DPAPI／Mac 登入 Keychain）。Windows 日常程式更新用 update check／apply／status，不需重佈署 Worker；舊 ZIP 接管依 WINDOWS-INSTALL-UPDATE 的 adopt 流程。不要因重新登入而重建入口或輪替 Key。Mac 更新依 MACOS-RELEASE 先 pause／wait-idle／停止，再以新來源更新相同 install-root／data-dir，驗原 Key／URL／模型／容量保留。Mac／Cloud 不屬於 Windows 更新的附帶工作。
 
 Claude／Codex 訂閱由我自行登入（安裝 CLI、可用方案與就緒判定見 SUBSCRIPTION-SETUP），不操作既有視窗、不 logout/login、不改全域設定。預設使用 Codex 做合成推論，不呼叫我正在使用的 Claude。Mac 同機只能一個 runtime，同 profile 重開只喚回視窗；另一 profile 必須先正常停止原服務。按 X 只關管理台，明確結束才停止，mac_service.py stop 可先排空。先用 API／CLI，不重開電腦；需要 UI 驗證再列明範圍。
 
-用專用臨時 KEY 真測 HTTPS models GET、非串流 chat POST、數值 usage.cost、撤銷，以及只重啟 Bridge 後同 URL／同 KEY 仍有效。原始 request／response 與完整 KEY 不落磁碟，僅保留 allowlist metadata。未知結果不盲目重試，依 UUID 查 receipt。測試 KEY 結束撤銷；更新驗收不能重建新 KEY 冒充舊 KEY 保留。
+用專用臨時 Key 真測 HTTPS models GET、非串流 chat POST、數值 usage.cost、撤銷，以及只重啟 Bridge 後同 URL／同 Key 仍有效。原始 request／response 與完整 Key 不落磁碟，僅保留 allowlist metadata。未知結果不盲目重試，依 UUID 查 receipt。測試 Key 結束撤銷；更新驗收不能重建新 Key 冒充舊 Key 保留。
 
-新安裝驗收後另建 owner 服務長效 KEY；既有更新保留原 owner KEY，不強制另建：Windows Setup 使用 byo key-create --label 'My service' --handoff；source helper 直接 key-create。新 KEY 預設兩來源全開，仍受登錄模型／訂閱限制。owner KEY 保留有效，只撤銷測試 KEY。一次性結果交 owner 放服務端 secret，不寫 repo／報告；持久聊天只提供不含 KEY 的 handoff，完整 KEY 在本機一次性介面取得。
+新安裝驗收後另建 owner 服務Key；既有更新保留原 owner Key，不強制另建：Windows Setup 使用 byo key-create --label 'My service' --handoff；source helper 直接 key-create。新 Key 預設兩來源全開，仍受登錄模型／訂閱限制。owner Key 保留有效，只撤銷測試 Key。一次性結果交 owner 放服務端 secret，不寫 repo／報告；持久聊天只提供不含 Key 的 handoff，完整 Key 在本機一次性介面取得。
 
-交付固定 public_url + /api/v1、有效長效 KEY 與 integration.prompt。只承諾支援的 Chat Completions 子集：可關串流、移除抽樣／token上限；tools 是呼叫端執行的提案，不是本機工具；Responses 未支援。列出真實通過／未驗證／需要 owner 完成的登入，不能只以 HTTP 200 或 source tests 聲稱安裝交付完成。
+交付固定 public_url + /api/v1、有效Key 與 integration.prompt。只承諾支援的 Chat Completions 子集：可關串流、移除抽樣／token上限；tools 是呼叫端執行的提案，不是本機工具；Responses 未支援。列出真實通過／未驗證／需要 owner 完成的登入，不能只以 HTTP 200 或 source tests 聲稱安裝交付完成。
 
-若我的既有服務使用 Jev，讀取 JEV-COMPATIBILITY.md，交付完整 /api/alpha/decisions URL、Bridge KEY、實際 model，保留原 state／questions／criteria／provider.data_collection 與 answers 解析。驗證三種題型、實際模型成本及 partial billing receipt；機率為一般 LLM 估計，業務門檻未校準。模型能力 GET／refresh 不推論，probe 會消耗額度，不能在模型選單偷偷測所有模型。新公開路徑需 Worker／Relay／Bridge 同步；只在 owner 明確授權時部署原 Worker，不換 URL／KEY、不任意呼叫正在使用的 Claude。
+若我的既有服務使用 Jev，讀取 JEV-COMPATIBILITY.md，交付完整 /api/alpha/decisions URL、Bridge Key、實際 model，保留原 state／questions／criteria／provider.data_collection 與 answers 解析。驗證三種題型、實際模型成本及 partial billing receipt；機率為一般 LLM 估計，業務門檻未校準。模型能力 GET／refresh 不推論，probe 會消耗額度，不能在模型選單偷偷測所有模型。新公開路徑需 Worker／Relay／Bridge 同步；只在 owner 明確授權時部署原 Worker，不換 URL／Key、不任意呼叫正在使用的 Claude。
 ```
 
 工具入口：[Windows Setup／CLI](WINDOWS-INSTALL-UPDATE.md)、[source 安裝](CROSS-PLATFORM-INSTALL.md)、[完整 API](API.md)。不要將歷史報告中的網址或配對資料當成新裝置預設。
 
 
-標準容量為每裝置最多受理 64 筆（驗證、排隊與執行合計），Claude／Codex 與 Chat／Decisions 共用。執行數可低於受理數；以裝置目前 handoff／health 容量為準。請以普通同步 API 並行 POST（async/await、Promise.all 或連線池），每筆直接取得結果；串接不需工單或輪詢。新 key 預設 600 RPM，既有 key 頻率另行核對。超過 64 尚待驗證，詳見 [併發規格](CONCURRENCY.md)。
+標準容量為每裝置最多受理 64 筆（驗證、排隊與執行合計），Claude／Codex 與 Chat／Decisions 共用。執行數可低於受理數；以裝置目前 handoff／health 容量為準。請以普通同步 API 並行 POST（async/await、Promise.all 或連線池），每筆直接取得結果；串接不需工單或輪詢。新 Key 預設 600 RPM，既有 Key 頻率另行核對。超過 64 尚待驗證，詳見 [併發規格](CONCURRENCY.md)。

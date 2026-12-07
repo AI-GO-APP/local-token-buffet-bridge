@@ -13,7 +13,7 @@ if ($Uninstall) {
     }
     return
 }
-# 以 PowerShell 啟動檔保留含空白與 Unicode 的完整路徑,金鑰不寫進排程。
+# 以 PowerShell 啟動檔保留含空白與 Unicode 的完整路徑,Key 不寫進排程。
 $launcher = Join-Path $InstallDir 'serve.ps1'
 $escapedHome = $InstallDir.Replace("'", "''")
 $escapedPython = $Python.Replace("'", "''")

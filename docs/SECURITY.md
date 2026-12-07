@@ -4,7 +4,7 @@
 
 ## 流量與權限
 
-第三方以 HTTPS、長效 client KEY 呼叫安裝者自己的 Worker。Worker／Cloudflare 終結 TLS，因此會接觸原文與 client KEY；DEVICE_KEY 可冒充裝置，必須與一般 client KEY 分開保護。本機只監聽 loopback，Relay 主動向外 poll，不能轉送管理端點。client KEY 不取得本機管理 token，也不能讀其他 KEY 的工作結果。
+第三方以 HTTPS、Key 呼叫安裝者自己的 Worker。Worker／Cloudflare 終結 TLS，因此會接觸原文與 Key；DEVICE_KEY 可冒充裝置，必須與一般 Key 分開保護。本機只監聽 loopback，Relay 主動向外 poll，不能轉送管理端點。Key 不取得本機 console session，也不能讀其他 Key 的工作結果。
 
 Relay 一律拒絕 redirect，包括同來源，避免憑證被帶到其他主機或 HTTP；poll 回應多筆合計最多 6.1 MB；依 D-50，單筆可達 agent 宣告的 `max_work_bytes`（2×32 MiB＋64 KiB，涵蓋 32 MiB request 的字串跳脫），ack 最多 1 KB。Worker 待送 body 總量以 48 MiB 為預算（Durable Object isolate 上限 128 MB），超額回 429，不寫 storage。超限或格式錯誤只顯示固定連線狀態，不記錄 payload／headers／例外原文。
 
@@ -16,7 +16,7 @@ Bridge 只持久保存 allowlist metadata、牌價、設定與 OS 保護憑證�
 
 Codex 使用 ephemeral thread、拒絕非允許工具事件；Claude 使用 restricted、空 tools／MCP、停 session persistence。共用 provider environment 採 OS／訂閱目錄／proxy 必要項 allowlist，不傳一般雲端秘密。Windows Job Object 只管理自有程序，不是阻擋所有本機檔案讀取的 OS sandbox；CLI 版本變更仍需負面測試。不操作其他正在使用的 CLI session 或全域登入。
 
-Bridge 不聲稱控制供應商／Cloudflare 內部保留、Windows pagefile／dump／EDR、瀏覽器／clipboard 歷史。KEY label、自訂模型名稱也屬管理資料，不應放入敏感訊息。Windows DPAPI 不保護同一 OS 使用者已被接管的情況。
+Bridge 不聲稱控制供應商／Cloudflare 內部保留、Windows pagefile／dump／EDR、瀏覽器／clipboard 歷史。Key label、自訂模型名稱也屬管理資料，不應放入敏感訊息。Windows DPAPI 不保護同一 OS 使用者已被接管的情況。
 
 ## Schema 運算預算
 
@@ -24,7 +24,7 @@ Windows validator Job Object 另限制單程序 commit memory 256 MiB；工具�
 
 response_format 與工具參數 schema 先檢查 aggregate ≤256 KiB、≤8192 nodes、深度≤24，不接受 `$ref`／`$dynamicRef`（含本地引用）。超限／引用回 400 unsupported_parameter；無效定義回 400 invalid_request。Schema 檢查與輸出驗證放在獨立自有程序，單次最多 3 秒、最多同時 4 個；過載回 429，輸出驗證失敗或超時回 502。程序 stdin 承載內容、stdout 只有固定結果，無原文檔或 traceback。
 
-Worker 範本把正在讀 body 的工作一併計入總上限 9，body 讀取 deadline 15 秒。**Windows 更新不會自動部署 Worker**；既有 BYO 安裝者須另行授權更新原 Worker，沿用帳戶／名稱／DEVICE_KEY／URL／client KEY。來源測試通過不代表雲端部署已修補。
+Worker 範本把正在讀 body 的工作一併計入總上限 9，body 讀取 deadline 15 秒。**Windows 更新不會自動部署 Worker**；既有 BYO 安裝者須另行授權更新原 Worker，沿用帳戶／名稱／DEVICE_KEY／URL／Key。來源測試通過不代表雲端部署已修補。
 
 ## 依賴與供應鏈
 
@@ -42,11 +42,11 @@ Windows 全依賴及 announce signer 子集使用 published artifact SHA256 鎖�
 
 ## 0.9 Decisions／模型查詢延伸
 
-新增 Decisions 仍使用同一 KEY、queue、RPM、deadline 與無工具 provider。state／題目／答案只在 RAM／stdin，生成 schema 先整體檢查，輸出用同一受限 validator；題目不納入 log。每次呼叫先保存已核對用量及 cache／reasoning metadata，再驗語意／下一題；模型缺失／不符或用量未知不得顯示成完整零成本。新 protocol／呼叫計數僅 additive metadata，不回填原有列。
+新增 Decisions 仍使用同一 Key、queue、RPM、deadline 與無工具 provider。state／題目／答案只在 RAM／stdin，生成 schema 先整體檢查，輸出用同一受限 validator；題目不納入 log。每次呼叫先保存已核對用量及 cache／reasoning metadata，再驗語意／下一題；模型缺失／不符或用量未知不得顯示成完整零成本。新 protocol／呼叫計數僅 additive metadata，不回填原有列。
 
 0.9 也在 Windows 共用啟動入口安裝同一獨占 listener adapter，涵蓋新版 source／ZIP；原生入口保留保護。Windows background 若埠占用則安靜回 exit 2，不跳出 Tk 對話框或搶占埠；Mac 分支不變。直接嵌入 Python 類別的開發者仍須自行選擇適當 server adapter，不將這些 entrypoint 保護宣稱成 stdlib 全域保證。
 
-模型發現僅以 stat metadata 識別登入世代，不讀取／輸出 auth.json；唯讀 Codex model/list 不建立推論 thread。refresh 最短 5 秒合併、模型清單快取 24 小時（失敗 300 秒，D-59），避免重複持 KEY 探查啟動 CLI；清單只在裝置帳號的隔離 profile 讀取，不動擁有者自己的 CLI 登入。這不是防已接管 OS 的隔離，也不代表 picker 目錄證明訂閱權限。新路徑只交付 Worker 範本，未獲部署授權時不得聲稱外部新路徑已修補／可用。
+模型發現僅以 stat metadata 識別登入世代，不讀取／輸出 auth.json；唯讀 Codex model/list 不建立推論 thread。refresh 最短 5 秒合併、模型清單快取 24 小時（失敗 300 秒，D-59），避免重複持 Key 探查啟動 CLI；清單只在裝置帳號的隔離 profile 讀取，不動擁有者自己的 CLI 登入。這不是防已接管 OS 的隔離，也不代表 picker 目錄證明訂閱權限。新路徑只交付 Worker 範本，未獲部署授權時不得聲稱外部新路徑已修補／可用。
 
 ## 0.9.7-mac.1 驗證預算（D-34／D-35）
 
@@ -58,13 +58,13 @@ Windows 全依賴及 announce signer 子集使用 published artifact SHA256 鎖�
 
 ## #39 實驗邊界
 
-單次 Codex transport 的 stdout 以 4 MB 單行、8 MB 待處理 bytes 與 4096 筆限制；stderr 丟棄。預熱不建立 thread／turn，不接收 Key、model、system 或 request；領用後不可歸還重用。generation 失效、取消、pause、TTL 及 stop 清理自有程序與空 cwd；清理失敗保留 counted slot、停止補池。實驗工具不加入正式服務，無新的 KEY／憑證檔；Mac 尚無全裝置 RSS／CPU hard limit，相關預算未放行。[完整契約](WARM-CLI-PLAN.md)。
+單次 Codex transport 的 stdout 以 4 MB 單行、8 MB 待處理 bytes 與 4096 筆限制；stderr 丟棄。預熱不建立 thread／turn，不接收 Key、model、system 或 request；領用後不可歸還重用。generation 失效、取消、pause、TTL 及 stop 清理自有程序與空 cwd；清理失敗保留 counted slot、停止補池。實驗工具不加入正式服務，無新的 Key／憑證檔；Mac 尚無全裝置 RSS／CPU hard limit，相關預算未放行。[完整契約](WARM-CLI-PLAN.md)。
 
 Windows 原生文字複製使用同一呼叫執行緒建立的 message-only window 作為 OpenClipboard／EmptyClipboard owner，不借用其他 app 的前景視窗。成功後 Windows 接管記憶體，失敗時本程序釋放；兩種情況均清理隱藏視窗。來源與外部導覽檢查保留。
 
 ## Mac 明確啟用的單次常駐（0.9.9）
 
-Codex 常駐只做 initialize／initialized；沒有 caller key、模型、prompt、thread 或 turn。一個 lease 只執行一題，無工具與空 cwd 及原 event/line/buffer 上限保持，關閉程序與 pipe 後才刪目錄並釋放 slot。auth／binary／config stat generation 改變、TTL、異常 idle 工作事件均淘汰；開始後失敗不重送。active、idle、refill、closing 共用兩 provider 的推論 root limit，Claude cold 也占相同名額；補池讓位於受理驗證／排隊／執行滿載與 lease 等候者。唯讀 auth/model 與外部 schema 的既有控制預算分開，這不是 Mac 程序樹 RSS／CPU hard limit。清理失敗保留 quarantined 名額並停止池，不虛報可用容量；request monitor 仍持續處理取消與期限。
+Codex 常駐只做 initialize／initialized；沒有 caller Key、模型、prompt、thread 或 turn。一個 lease 只執行一題，無工具與空 cwd 及原 event/line/buffer 上限保持，關閉程序與 pipe 後才刪目錄並釋放 slot。auth／binary／config stat generation 改變、TTL、異常 idle 工作事件均淘汰；開始後失敗不重送。active、idle、refill、closing 共用兩 provider 的推論 root limit，Claude cold 也占相同名額；補池讓位於受理驗證／排隊／執行滿載與 lease 等候者。唯讀 auth/model 與外部 schema 的既有控制預算分開，這不是 Mac 程序樹 RSS／CPU hard limit。清理失敗保留 quarantined 名額並停止池，不虛報可用容量；request monitor 仍持續處理取消與期限。
 
 常駐預設 0，只有明確 owner 選擇的 Mac operator 試驗才開啟；管理認證 API 要求 paused＋idle，三容量整數驗證後同一 transaction 套用，DB 失敗不留下半套設定。原文／事件／stderr 只在管線與 RAM，warm/cold 次數為 numeric metadata。完整隔離／尖峰／資源門檻仍見 [計畫](WARM-CLI-PLAN.md)。
 

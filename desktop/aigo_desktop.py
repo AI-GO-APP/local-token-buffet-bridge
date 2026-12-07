@@ -186,7 +186,7 @@ def complete(config, req, home):
 
 
 def connection_page(port):
-    """公開說明頁不含金鑰、帳號或本機設定。"""
+    """公開說明頁不含 Key、帳號或本機設定。"""
     return r'''<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LLM Bridge · 本機連線</title>
@@ -196,16 +196,16 @@ def connection_page(port):
 <p>服務已啟動。這裡是連線說明頁；在呼叫工具中填入下列設定，即可使用這台電腦的訂閱。</p>
 <label>Base URL</label><code id="base">http://127.0.0.1:PORT/v1</code> <button id="copy" type="button">複製網址</button>
 <label>Model</label><p><code>claude</code> 或 <code>codex</code></p>
-<label>取得 API Key</label><p>在自己的終端機執行以下指令，複製輸出中的 <code>api_key</code>，填入呼叫工具的 API Key 欄位。</p>
+<label>取得 Key</label><p>在自己的終端機執行以下指令，複製輸出中的 <code>api_key</code>，填入呼叫工具的 Key 欄位。</p>
 <pre>macOS:
 python3 ~/.aigo-llm-bridge/desktop/aigo_desktop.py credentials
 
 Windows PowerShell:
 py -3 "$env:USERPROFILE\.aigo-llm-bridge\desktop\aigo_desktop.py" credentials</pre>
-<small>若使用自訂安裝目錄，請在相同的 AIGO_DESKTOP_HOME 環境下執行。更新會保留原有金鑰。</small>
-<label for="key">檢查金鑰</label><input id="key" type="password" autocomplete="off" placeholder="貼上 api_key（只貼金鑰本身）" spellcheck="false">
+<small>若使用自訂安裝目錄，請在相同的 AIGO_DESKTOP_HOME 環境下執行。更新會保留原有 Key。</small>
+<label for="key">檢查 Key</label><input id="key" type="password" autocomplete="off" placeholder="貼上 api_key（只貼 Key 本身）" spellcheck="false">
 <button id="test" type="button">測試連線</button><p id="result" role="status" aria-live="polite"></p>
-<small>測試只查詢本機模型清單，不呼叫模型。金鑰不寫入瀏覽器儲存空間，重新整理後需重新輸入。<br>直接開啟說明頁不需要金鑰；實際 API 仍需 Authorization: Bearer &lt;api_key&gt;。</small>
+<small>測試只查詢本機模型清單，不呼叫模型。Key 不寫入瀏覽器儲存空間，重新整理後需重新輸入。<br>直接開啟說明頁不需要 Key；實際 API 仍需 Authorization: Bearer &lt;api_key&gt;。</small>
 </main><script nonce="NONCE">
 const result=document.getElementById('result');
 document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.writeText(document.getElementById('base').textContent);result.textContent='已複製 Base URL。';}catch{result.textContent='請選取上方 Base URL 並手動複製。';}};
@@ -215,7 +215,7 @@ if(!key){result.textContent='請先貼上設定檔中的 api_key。';return;}
 const button=document.getElementById('test');button.disabled=true;result.textContent='正在檢查…';
 try{const response=await fetch('/v1/models',{headers:{Authorization:'Bearer '+key},cache:'no-store',signal:AbortSignal.timeout(10000)});
 if(response.ok){const data=await response.json();result.textContent='連線成功。已登記模型：'+data.data.map(m=>m.id).join('、')+'。登入狀態由實際呼叫時確認。';}
-else if(response.status===401){result.textContent='金鑰不正確。請重新執行 credentials，貼上 api_key 的值，不含引號或 Bearer 前綴。';}
+else if(response.status===401){result.textContent='Key 不正確。請重新執行 credentials，貼上 api_key 的值，不含引號或 Bearer 前綴。';}
 else{result.textContent='服務回應異常（HTTP '+response.status+'），請確認背景服務狀態。';}}
 catch{result.textContent='無法連線。請確認背景服務仍在執行，然後重試。';}
 finally{button.disabled=false;}};
@@ -224,7 +224,7 @@ finally{button.disabled=false;}};
 def make_handler(config, home):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
-            pass  # 不記錄請求、金鑰或回應內容
+            pass  # 不記錄請求、Key 或回應內容
 
         def reply(self, status, data):
             body = json.dumps(data, ensure_ascii=False).encode('utf-8')
@@ -258,7 +258,7 @@ def make_handler(config, home):
         def dispatch(self):
             self.connection.settimeout(10)
             if not self.authorized():
-                raise DesktopError(401, 'unauthorized', '需要有效的 Bridge 金鑰')
+                raise DesktopError(401, 'unauthorized', '需要有效的 Bridge Key')
             if self.command == 'GET' and self.path == '/healthz':
                 return {'status': 'ok', 'mode': 'personal', 'providers': {
                     name: {'registered': bool(p.get('executable')), 'logged_in': login_status(name, p.get('executable'))}

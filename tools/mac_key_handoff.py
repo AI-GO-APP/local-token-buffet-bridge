@@ -52,12 +52,12 @@ def deliver(root, label, rpm):
         else:print(json.dumps({'key_id':kid,'public_inference_verified':False}),flush=True)
         # AppleScript source goes over stdin, so the key never appears in ps argv or a script file.
         def literal(value): return '"'+value.replace('\\','\\\\').replace('"','\\"').replace('\n','" & return & "')+'"'
-        text=('Mac Bridge 專用長效 KEY（僅此視窗顯示一次）\n\n'+info['config']['base_url']+
-              '\nKey ID: '+kid+'\n\n'+key+'\n\n請複製到可信的服務端 secret。KEY 保留有效；不要貼回聊天或一般報告。')
+        text=('Mac Bridge 專用Key（僅此視窗顯示一次）\n\n'+info['config']['base_url']+
+              '\nKey ID: '+kid+'\n\n'+key+'\n\n請複製到可信的服務端 secret。Key 保留有效；不要貼回聊天或一般報告。')
         script=('activate\nset serviceKey to '+literal(key)+'\n'+
                 'set handoffText to '+literal(text)+'\n'+
-                'set resultDialog to display dialog handoffText with title "Local Token Buffet Bridge — Secret handoff" buttons {"關閉", "複製 KEY", "複製串接訊息"} default button "複製 KEY"\n'+
-                'if button returned of resultDialog is "複製 KEY" then\nset the clipboard to serviceKey\n'+
+                'set resultDialog to display dialog handoffText with title "Local Token Buffet Bridge — Secret handoff" buttons {"關閉", "複製 Key", "複製串接訊息"} default button "複製 Key"\n'+
+                'if button returned of resultDialog is "複製 Key" then\nset the clipboard to serviceKey\n'+
                 'else if button returned of resultDialog is "複製串接訊息" then\nset the clipboard to '+literal(info['prompt'])+'\nend if\n')
         result=subprocess.run(['/usr/bin/osascript','-'],input=script.encode(),capture_output=True)
         print(json.dumps({'key_id':kid,'dialog_completed':result.returncode==0,

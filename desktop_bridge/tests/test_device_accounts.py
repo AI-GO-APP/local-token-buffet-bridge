@@ -194,5 +194,5 @@ def test_console_sets_device_accounts_from_settings_and_wizard():
     assert "工作空間" not in html  # workspaces are not a feature yet; no decorative switcher or label
     for wizard in ("packaging/windows/onboarding.js", "desktop_bridge/web/macos-onboarding.js"):
         text = (root / wizard).read_text(encoding="utf-8")
-        assert "登入 Codex 裝置帳號" in text and "為這把 KEY 登入 Codex" not in text
+        assert "登入 Codex 裝置帳號" in text and "為這把 Key 登入 Codex" not in text
         assert "（選用）" not in text and "codex login" not in text  # Codex and Claude are equal sources

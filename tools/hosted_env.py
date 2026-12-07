@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""設定 Hosted App 的執行期環境變數(安全版:先讀現況,只合併你給的 key,其餘設定原樣送回)。
+"""設定 Hosted App 的執行期環境變數(安全版:先讀現況,只合併你給的 Key,其餘設定原樣送回)。
 
   python tools/hosted_env.py --slug <slug> --env-file path/to/values.env [--show]
 
 平台的 PUT /runtime-settings 是**全量替換**:省略 env_vars 會清空、省略 always_on 會關常駐、
-省略 persistent_disk 會卸載持久碟。所以這支一律先 GET 現況,只覆寫 env-file 裡有的 key,
+省略 persistent_disk 會卸載持久碟。所以這支一律先 GET 現況,只覆寫 env-file 裡有的 Key,
 其餘欄位照原值送回。
 
 `resources`(每個 app 的 CPU/記憶體上限)只有專屬節點租戶能設,共用池租戶送了會 403,
@@ -14,7 +14,7 @@ env_vars 有兩種回傳形狀(物件,或 [{key, value}] 陣列),照原形狀送
 錯誤回應的 detail 可能回顯輸入值,所以只印欄位位置與訊息。
 
 env-file 格式:KEY=VALUE 一行一個,# 開頭為註解。值不會被印出來。
---show 只列出現有的 key 與常駐設定,不寫入。
+--show 只列出現有的 Key 與常駐設定,不寫入。
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ def main() -> int:
         raw_env = current.get("env_vars") or {}
         as_list = isinstance(raw_env, list)
         env = {i.get("key"): i.get("value") for i in raw_env if i.get("key")} if as_list else dict(raw_env)
-        print("現有 key:", sorted(env),
+        print("現有 Key:", sorted(env),
               "| always_on:", current.get("always_on"), "| persistent_disk:", current.get("persistent_disk"))
         if args.show or not args.env_file:
             return 0
@@ -78,7 +78,7 @@ def main() -> int:
             data = r.json()
         except ValueError:
             data = {}
-        print("寫入:", r.status_code, "| 更新的 key:", sorted(updates), "| apply_state:",
+        print("寫入:", r.status_code, "| 更新的 Key:", sorted(updates), "| apply_state:",
               data.get("apply_state") if isinstance(data, dict) else None)
         if r.status_code >= 300:
             detail = data.get("detail") if isinstance(data, dict) else None

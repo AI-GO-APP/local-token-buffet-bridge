@@ -161,7 +161,7 @@ def main():
         owner = json.loads(protect((data / 'windows-control.dpapi').read_bytes(), decrypt=True))
         initial = manager('/manage/state')
         created = manager('/manage/keys/create', {'label': 'Isolated lock acceptance'})
-        key_id, key = created['id'], created['token']
+        key_id, key = created['id'], created['key']
         base = f'http://127.0.0.1:{port}/api/v1'
         call('before_lock', False)
         save('ready_for_human_Win_L')

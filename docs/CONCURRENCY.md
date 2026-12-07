@@ -6,9 +6,9 @@
 
 以一般同步 JSON API 使用：直接並行呼叫 `POST /api/v1/chat/completions`，或 `POST /api/alpha/decisions`，每筆回傳各自的 completion／answers。呼叫端可使用 async/await、Promise.all 或 SDK 並行請求，HTTP connection pool 設為 64。標準整批呼叫不依賴 jobs API。
 
-超出同時容量、key 頻率或訂閱額度時回 429。同步呼叫仍受約 90 秒時限限制；客戶端 timeout 建議 100 秒，408 或結果未知的斷線不自動重送。64 是總受理容量；實際同時執行上限由 inference_workers 決定，並非固定吞吐量或每筆延遲保證。
+超出同時容量、Key 頻率或訂閱額度時回 429。同步呼叫仍受約 90 秒時限限制；客戶端 timeout 建議 100 秒，408 或結果未知的斷線不自動重送。64 是總受理容量；實際同時執行上限由 inference_workers 決定，並非固定吞吐量或每筆延遲保證。
 
-新建 key 預設 600 RPM，足以接納 64 筆突發請求；管理者可另設頻率限制。既有 key 的自訂 RPM 不自動改寫。
+新建 Key 預設 600 RPM，足以接納 64 筆突發請求；管理者可另設頻率限制。既有 Key 的自訂 RPM 不自動改寫。
 
 ## 執行與轉接
 

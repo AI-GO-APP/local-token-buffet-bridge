@@ -10,7 +10,7 @@
 
 ## 計算與更新
 
-- 本機直接 GET 公開目錄，不需要 OpenRouter API key；不傳送 prompt、response、訂閱憑證或 Bridge key。
+- 本機直接 GET 公開目錄，不需要 OpenRouter API key；不傳送 prompt、response、訂閱憑證或 Bridge Key。
 - 依登錄的實際 CLI native model 對應牌價，不依呼叫端自訂別名猜測。Codex 在啟動 ephemeral thread 時也會核對實際 model。無法精確對應或目錄沒有價格時，回 `503 pricing_unavailable`，不啟動推論。
 - 公開價格快取 15 分鐘，寫入裝置資料目錄的 `openrouter-pricing.json`，重啟可沿用有效快取。內容只有公開 model ID、費率、來源與取得時間。快取過期且無法更新時回 503，不繼續使用過期價格。
 - 以 Decimal 計算，依 CLI 回報 token 數區分一般輸入、已知快取讀取／寫入、輸出，再加上目錄中的每次請求費率；有 `overrides.min_prompt_tokens` 時套用對應階梯。推理 token 是輸出 token 的子集，不重複計費。
@@ -36,7 +36,7 @@ Decisions 每題獨立執行，先按各次實際模型、token 明細、階梯�
 
 ## 紀錄、更新與 Cloud 結算
 
-SQLite metadata 新增 `cost_usd`、`pricing_model`、`pricing_fetched_ts`，啟動時自動遷移既有資料表，保留裝置身分及 key hash。這些欄位可隨既有 log 匯出及刪除；仍不保存 request／response 內容。
+SQLite metadata 新增 `cost_usd`、`pricing_model`、`pricing_fetched_ts`，啟動時自動遷移既有資料表，保留裝置身分及 Key hash。這些欄位可隨既有 log 匯出及刪除；仍不保存 request／response 內容。
 
 AI EA Cloud 原閘道會優先使用上游的 `usage.cost` 結算，再依既有契約移除成本才回桌面 client。本次隔離實測已確認金額可到達結算呼叫，但正式資料庫沒有執行這次測試。該閘道原本用 `p_estimated=false` 表示「上游已提供 cost」；若改接 Bridge，帳務還應另外記錄 provider 與成本來源，避免把牌價等值當成實際付費給 OpenRouter 的金額。
 

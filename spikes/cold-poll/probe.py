@@ -9,7 +9,7 @@
 
 用法:
   python spikes/cold-poll/probe.py --url https://<bridge>.deploy.ai-go.app --key-file <檔案> [--skip-gaps]
-key-file 內容:SPIKE_KEY=... 或單行金鑰。輸出 spikes/cold-poll/out/<時間>.json。
+key-file 內容:SPIKE_KEY=... 或單行 Key。輸出 spikes/cold-poll/out/<時間>.json。
 """
 
 from __future__ import annotations

@@ -16,7 +16,7 @@ Mac 公開 Decisions／模型探索上線及本機／Worker／真實推論證據
 
 產品名稱與改名相容性見 [BRANDING](BRANDING.md)：Local Token Buffet Bridge。
 
-現行產品是 **BYO Cloudflare LLM Bridge**：安裝者自己的電腦、CLI 訂閱、Worker 與長效 client KEY。Windows 產品線使用 PyInstaller＋Velopack＋系統 WebView2。不需要外部租戶平台或 Supabase。文件、原始碼與驗收紀錄一同版控，AI agent 不應依靠聊天或本地記憶補出產品契約。
+現行產品是 **BYO Cloudflare LLM Bridge**：安裝者自己的電腦、CLI 訂閱、Worker 與Key。Windows 產品線使用 PyInstaller＋Velopack＋系統 WebView2。不需要外部租戶平台或 Supabase。文件、原始碼與驗收紀錄一同版控，AI agent 不應依靠聊天或本地記憶補出產品契約。
 
 ## 閱讀順序與權威範圍
 
@@ -29,7 +29,7 @@ Mac 公開 Decisions／模型探索上線及本機／Worker／真實推論證據
 | [DESIGN-SYSTEM](DESIGN-SYSTEM.md) | 前端 tokens、六頁版型、狀態、深淺色與平台適配 |
 | [DECISIONS](DECISIONS.md) | 決策、理由、取捨、何時重訪 |
 | [ACCEPTANCE](ACCEPTANCE.md) | 驗收矩陣、證據等級、已通過與待驗證項目 |
-| [ONBOARDING](ONBOARDING.md) | 每台 Windows 的首次設定、CLI 授權、Worker、KEY、電源同意與還原 |
+| [ONBOARDING](ONBOARDING.md) | 每台 Windows 的首次設定、CLI 授權、Worker、Key、電源同意與還原 |
 | [CI-CD](CI-CD.md) | 分平台 workflows、測試與發布閘門、權限及可重現建置 |
 | [RELEASE](RELEASE.md) | 發布者操作、更新公告、強制更新、續期、故障處理及收據 |
 | [SECURITY](SECURITY.md) | 現行信任邊界、原文不落地限制、schema 預算、依賴與安全更新 |

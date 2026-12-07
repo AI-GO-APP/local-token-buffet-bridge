@@ -234,15 +234,15 @@ def test_full_workflow_persists_metadata_only_and_bypasses_daily_wizard(wizard, 
     wizard.store.set('public_url', 'https://synthetic.example.invalid')
     wizard.power.apply(consent=True)
     created = wizard.action('create-key', {})
-    assert wizard.store.authenticate(created['token'])['providers'] == ['claude', 'codex']
-    wizard.action('verify', {'key': created['token'], 'model': wizard.store.get('models')[1]['id']})
+    assert wizard.store.authenticate(created['key'])['providers'] == ['claude', 'codex']
+    wizard.action('verify', {'key': created['key'], 'model': wizard.store.get('models')[1]['id']})
     wait_job(wizard)
     assert wizard.load()['verification']['success']
     wizard.action('finish', {'key_saved': True, 'handoff_copied': True, 'model': wizard.store.get('models')[1]['id']})
     assert not wizard.state()['required']
     assert not onboarding.Onboarding(wizard.owner, wizard.power).state()['required']
     for path in wizard.store.directory.glob('*.json'):
-        assert created['token'] not in path.read_text()
+        assert created['key'] not in path.read_text()
         assert 'Reply exactly' not in path.read_text()
 
 

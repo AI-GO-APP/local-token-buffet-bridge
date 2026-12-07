@@ -244,7 +244,7 @@ class Runtime:
     def authorize(self,header):
         token=header[7:] if header.startswith("Bearer ") else ""
         caller=self.store.authenticate(token)
-        if caller is None: raise BridgeError(401,"authentication","API key 無效或已撤銷。")
+        if caller is None: raise BridgeError(401,"authentication","Key 無效或已撤銷。")
         return caller
 
     def validate_request(self,body,caller,protocol):
@@ -340,7 +340,7 @@ class Runtime:
                     raise BridgeError(409,"request_already_processed","請求已受理，不會重新執行。")
             now=time.monotonic(); history=self.rate[caller["id"]]
             while history and history[0]<now-60: history.popleft()
-            if len(history)>=caller["rpm"]: raise BridgeError(429,"rate_limit_exceeded","這把 key 已達每分鐘上限。")
+            if len(history)>=caller["rpm"]: raise BridgeError(429,"rate_limit_exceeded","這把 Key 已達每分鐘上限。")
             if not self.slots.acquire(blocking=False): raise BridgeError(429,"queue_full","同時推論已達裝置容量。")
             rid=uuid.uuid4().hex
             seconds=min(self.store.get('timeout_s'),90 if synchronous else float('inf'))
@@ -367,7 +367,7 @@ class Runtime:
                 now=time.monotonic();history=self.rate[caller['id']]
                 while history and history[0]<now-60:history.popleft()
                 if len(history)>=caller['rpm']:
-                    raise BridgeError(429,'rate_limit_exceeded','這把 key 已達每分鐘上限。')
+                    raise BridgeError(429,'rate_limit_exceeded','這把 Key 已達每分鐘上限。')
                 history.append(now)
                 task.routing={'model':spec.model['id'],'provider':spec.model['provider'],
                     'question_count':len(spec.questions) if isinstance(spec,DecisionSpec) else 0}
@@ -394,7 +394,7 @@ class Runtime:
         task.budget.check()
         with self.store.lock:
             key=self.store.db.execute("select revoked_ts from api_keys where id=?",(task.key_id,)).fetchone()
-        if key is None or key[0] is not None: raise BridgeError(401,"authentication","API key 已撤銷。")
+        if key is None or key[0] is not None: raise BridgeError(401,"authentication","Key 已撤銷。")
 
     def key_profile(self,caller):
         profile_id=caller.get('profile_id') if isinstance(caller,dict) else None

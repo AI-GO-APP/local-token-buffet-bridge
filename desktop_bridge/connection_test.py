@@ -56,14 +56,14 @@ def probe(endpoint, model, key, protocol='chat'):
             else:
                 code, message = {
                     404: ('worker_update_required', '公開入口沒有此路徑；請在原帳戶更新同一 Worker，再檢查路由。'),
-                    401: ('unauthorized', '金鑰無效或尚未同步；新金鑰請稍後再試。'),
-                    403: ('forbidden', '來源權限不足或入口拒絕請求，請檢查金鑰權限與入口設定。'),
+                    401: ('unauthorized', 'Key 無效或尚未同步；新 Key 請稍後再試。'),
+                    403: ('forbidden', '來源權限不足或入口拒絕請求，請檢查 Key 權限與入口設定。'),
                     429: ('rate_limited', '已達請求上限，請稍後再試。'),
                     503: ('unavailable', 'Bridge 暫停、離線或模型來源未就緒。'),
                     504: ('timeout', '等待模型回應逾時；工作可能仍在執行，請先查看請求紀錄。'),
                 }.get(status, ('http_error', '入口或模型回傳錯誤，請查看請求紀錄。'))
                 if 300 <= status < 400:
-                    code, message = 'redirect_blocked', '入口要求重新導向，已停止傳送金鑰；請確認固定網址。'
+                    code, message = 'redirect_blocked', '入口要求重新導向，已停止傳送 Key；請確認固定網址。'
     except (TimeoutError, urllib.error.URLError) as error:
         if isinstance(error, TimeoutError) or isinstance(getattr(error, 'reason', None), TimeoutError):
             code, message = 'timeout', '等待回應超過 60 秒；工作可能仍在執行，請先查看請求紀錄。'

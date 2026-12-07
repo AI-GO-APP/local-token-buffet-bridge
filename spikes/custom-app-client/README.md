@@ -6,7 +6,7 @@
 
 | 檔案 | 作用 |
 |---|---|
-| `actions/spike_session.py` | 以 source 金鑰向 Bridge 換短效 token(綁 `ctx.user_id`) |
+| `actions/spike_session.py` | 以 source Key 向 Bridge 換短效 token(綁 `ctx.user_id`) |
 | `actions/spike_sync.py` | 同步呼叫 Bridge,伺服端延遲 N 毫秒,量 egress 截斷點 |
 | `src/pages/SpikePage.tsx` | S2 直連串流 / 壞 token / 長連線,S3 延遲掃描 |
 

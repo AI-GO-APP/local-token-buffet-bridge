@@ -1,4 +1,4 @@
-"""換短效 session token,讓瀏覽器直連 Bridge 串流(source 金鑰只留在伺服器)。"""
+"""換短效 session token,讓瀏覽器直連 Bridge 串流(source Key 只留在伺服器)。"""
 
 # ── 從這裡開始貼 ──────────────────────────────────────────────────────────
 BRIDGE_WAIT_S = 20        # 留 10 秒給 egress 閘道與 action 本身;不要調到 25 以上

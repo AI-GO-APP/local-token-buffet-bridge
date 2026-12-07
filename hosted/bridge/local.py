@@ -193,7 +193,7 @@ class LocalService:
         ctx.json_mode = (req.get("response_format") or {}).get("type") in ("json_object", "json_schema")
         if provider == "local" and not await self.online_worker(ctx.user):
             message = "你的電腦目前沒有連線的 worker。請先在 app 內「連接我的電腦」並保持 worker 執行"
-            # 只在 Bridge 真的設了雲端金鑰時才指這條路,否則是死路(那個後端會回 503 provider_not_configured)
+            # 只在 Bridge 真的設了雲端 API key 時才指這條路,否則是死路(那個後端會回 503 provider_not_configured)
             if self.s.anthropic_api_key:
                 message += ",或改用 anthropic/* 模型"
             elif self.s.openrouter_api_key:

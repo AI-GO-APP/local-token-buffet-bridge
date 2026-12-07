@@ -88,15 +88,15 @@ def test_explicit_decisions_test_records_public_metadata_only(console,monkeypatc
 def test_key_lifecycle_and_no_secret_readback(console):
     m, _ = console
     code, created, _ = request(m, "/manage/keys/create", {"label":"UI test", "providers":["claude"], "rpm":12})
-    assert code == 200
-    assert m.store.authenticate(created["token"])["rpm"] == 12
+    assert code == 200 and created["key"] == created["token"]  # "token" is the kept alias of the Key.
+    assert m.store.authenticate(created["key"])["rpm"] == 12
     _, state, _ = request(m)
     assert created["token"] not in json.dumps(state)
     assert "digest" not in state["keys"][0]
     assert state["keys"][0]["label"] == "UI test"
     code, rotated, _ = request(m, "/manage/keys/rotate", {"id":created["id"]})
-    assert code == 200 and m.store.authenticate(created["token"]) is None
-    assert m.store.authenticate(rotated["token"])
+    assert code == 200 and m.store.authenticate(created["key"]) is None
+    assert rotated["key"] == rotated["token"] and m.store.authenticate(rotated["key"])
     assert request(m, "/manage/keys/revoke", {"id":rotated["id"]})[0] == 200
     assert m.store.authenticate(rotated["token"]) is None
     assert request(m, "/manage/keys/rotate", {"id":rotated["id"]})[0] == 400

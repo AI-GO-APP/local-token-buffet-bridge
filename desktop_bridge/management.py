@@ -231,9 +231,9 @@ class ManagementServer:
                   'elapsed_ms': 0, 'http_status': None}
         identity = self.store.authenticate(key)
         if not identity:
-            return {**result, 'code': 'invalid_key', 'message': '金鑰無效或已撤銷；未送出測試請求。'}
+            return {**result, 'code': 'invalid_key', 'message': 'Key 無效或已撤銷；未送出測試請求。'}
         if provider not in identity['providers']:
-            return {**result, 'code': 'scope_denied', 'message': '這把金鑰未開放此模型來源；未送出測試請求。'}
+            return {**result, 'code': 'scope_denied', 'message': '這把 Key 未開放此模型來源；未送出測試請求。'}
         if not self.test_lock.acquire(blocking=False):
             return {**result, 'code': 'busy', 'message': '另一個連線測試仍在執行，請稍後再試。'}
         try:
@@ -250,15 +250,16 @@ class ManagementServer:
         elif path == "/manage/keys/create":
             allowed = data.get("providers", ["claude", "codex"])
             if not isinstance(allowed, list) or not all(isinstance(p, str) for p in allowed): raise ValueError()
-            kid, token = self.store.create_key(data["label"], allowed, int(data.get("rpm", 600)))
-            return {"id": kid, "token": token}
+            kid, key = self.store.create_key(data["label"], allowed, int(data.get("rpm", 600)))
+            # "token" is the pre-glossary name of the same Key, kept for older clients.
+            return {"id": kid, "key": key, "token": key}
         elif path in {"/manage/keys/revoke", "/manage/keys/rotate"}:
             kid = data["id"]
             if not any(k["id"] == kid and not k["revoked_ts"] for k in self.store.keys()): raise ValueError()
             if path.endswith("rotate"):
-                new_id, token = self.store.rotate(kid)
+                new_id, key = self.store.rotate(kid)
                 self.runtime.cancel_key(kid)
-                return {"id": new_id, "token": token}
+                return {"id": new_id, "key": key, "token": key}
             self.store.revoke(kid)
             self.runtime.cancel_key(kid)
         elif path == "/manage/claude-token":

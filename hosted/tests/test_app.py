@@ -319,7 +319,7 @@ def test_local_rejects_tools_and_images():
 
 
 def test_no_worker_hint_only_points_to_configured_backends():
-    """沒設雲端金鑰時,409 不可以叫人改用一個會回 503 的後端(E2E 畫面上實際看到的死路)。"""
+    """沒設雲端 API key 時,409 不可以叫人改用一個會回 503 的後端(E2E 畫面上實際看到的死路)。"""
     async def message(**keys):
         app, _ = make(**keys)
         async with client(app) as c:

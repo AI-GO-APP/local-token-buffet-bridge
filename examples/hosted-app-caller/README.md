@@ -16,11 +16,11 @@
 ## 前置條件
 
 1. 租戶裡已經部署好 Bridge([docs/03](../../docs/03-deploy-bridge.md)),`/healthz` 正常。
-2. Bridge 端替這個服務設好一把 source 金鑰(例 `BRIDGE_KEY__MY_SERVICE`),值存在密碼管理工具裡。
+2. Bridge 端替這個服務設好一把 source Key(例 `BRIDGE_KEY__MY_SERVICE`),值存在密碼管理工具裡。
 3. 決定誰是上游:這個服務自己**不驗證使用者**,只相信帶了 `INTERNAL_KEY` 的上游(見下節)。
    上游通常是 Custom App 的 Server Action;前端不能直接呼叫這個服務。
 
-金鑰只放在這個 Hosted App 的環境變數,不要寫進程式或 repo([docs/11](../../docs/11-security.md))。
+Key 只放在這個 Hosted App 的環境變數,不要寫進程式或 repo([docs/11](../../docs/11-security.md))。
 
 ## 身分(一定要換掉的部分)
 
@@ -35,17 +35,17 @@ cp ../../clients/python/aigo_bridge.py .     # 已附副本;正本更新後跑 p
 python ../../tools/deploy_hosted.py --slug <your-caller-slug> --src . --files Dockerfile,requirements.txt,main.py,aigo_bridge.py
 ```
 
-環境變數:`BRIDGE_URL`、`BRIDGE_KEY`(Bridge 發給這個服務的 source 金鑰)、`INTERNAL_KEY`,
+環境變數:`BRIDGE_URL`、`BRIDGE_KEY`(Bridge 發給這個服務的 source Key)、`INTERNAL_KEY`,
 選填 `BRIDGE_SOURCE`(給了就改用 HMAC 簽章)。部署與環境變數的做法見 docs/03。
 
 ## 本機試跑
 
-金鑰寫在檔案裡,不要放在指令列(shell 歷史會留下來)。檔名取 `*.env` 才會被 gitignore 排除:
+Key 寫在檔案裡,不要放在指令列(shell 歷史會留下來)。檔名取 `*.env` 才會被 gitignore 排除:
 
 ```ini
 # caller.env
 BRIDGE_URL=https://bridge.example.invalid
-BRIDGE_KEY=<這個服務的 source 金鑰>
+BRIDGE_KEY=<這個服務的 source Key>
 INTERNAL_KEY=local-test
 ```
 

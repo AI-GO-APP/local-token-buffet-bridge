@@ -81,9 +81,9 @@ def create_app(settings: config_mod.Settings | None = None, store: Store | None 
         """回 (後端, 傳給後端的 model)。規則見 docs/09 §2。
 
         相容既有 OpenRouter 呼叫端:它們的 model 長得像 `anthropic/claude-haiku-4.5`、`openai/gpt-5.4-mini`。
-        - `anthropic/…` 有 Anthropic 金鑰就直連,並把 OpenRouter 的點號寫法換成 API 的連字號寫法
-          (claude-haiku-4.5 → claude-haiku-4-5);沒有 Anthropic 金鑰就原樣交給 OpenRouter
-        - 其他 `<vendor>/<model>` 有 OpenRouter 金鑰就原樣交給 OpenRouter
+        - `anthropic/…` 有 Anthropic API key 就直連,並把 OpenRouter 的點號寫法換成 API 的連字號寫法
+          (claude-haiku-4.5 → claude-haiku-4-5);沒有 Anthropic API key 就原樣交給 OpenRouter
+        - 其他 `<vendor>/<model>` 有 OpenRouter API key 就原樣交給 OpenRouter
         """
         model = (model or "").strip() or s.default_model
         if not model:
