@@ -71,6 +71,7 @@ function render() {
   const codex = state.auth.codex || {};
   if ("ready" in codex && !codex.token_set && !codex.login_set) { $("codex-status").className = "badge warning"; $("codex-status").textContent = "未設定帳號"; }
   else if (codex.ready) $("codex-status").textContent = codex.mode === "token" ? "已就緒 · token" : "已就緒 · 登入";
+  for (const provider of ["claude","codex"]) { const source = $(`${provider}-status`), mirror = $(`settings-${provider}-status`); if (mirror) { mirror.className = source.className; mirror.textContent = source.textContent; } }
   $("refresh-auth").textContent = state.auth_checking ? "檢查中…" : "重新檢查 ↻";
   $("refresh-auth").disabled = state.auth_checking;
   $("pause").textContent = state.accepting ? "暫停接單" : "恢復接單";
@@ -144,6 +145,8 @@ function codexAccount() {
   $("clear-codex-token").addEventListener("click", e => modalRun(e.currentTarget, async () => { await api("/manage/codex-token", {clear:true}); closeModal(); toast("Codex token 已移除。"); await refresh(); }));
 }
 $("set-codex-account").addEventListener("click", codexAccount);
+$("settings-claude-account").addEventListener("click", claudeToken);
+$("settings-codex-account").addEventListener("click", codexAccount);
 $("create-key").addEventListener("click", createKey);
 $("keys-list").addEventListener("click", e => {
   if (e.target.closest("#empty-create")) return createKey();

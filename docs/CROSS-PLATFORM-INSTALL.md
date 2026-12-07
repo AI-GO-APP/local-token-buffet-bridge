@@ -9,7 +9,7 @@ Mac `0.9.1-mac.1` 的 WKWebView、五步精靈及來源更新見 [Mac 操作契�
 - Python 3.12+（含 venv/pip）、Node.js 24.22.1+（或 22.23.4+）、網路，以及安裝者自己的 Cloudflare 帳戶。
 - 安裝 Wrangler：Windows `npm.cmd install -g wrangler@4.152.0`；macOS `npm install -g wrangler@4.152.0`。若沒有全域安裝權限，可在 repo 的 cloudflare 目錄安裝相同版本，helper 會找本機 node_modules。
 - 安裝者自行完成 `wrangler login`、`wrangler whoami`。Windows 使用 `wrangler.cmd`。全新帳戶還需依官方互動提示註冊 workers.dev 子網域；部署不需要購買網域，亦不會代為升級帳單方案。
-- 安裝者自行安裝 Codex CLI，並以自己的 ChatGPT 訂閱登入；預設串接示範選擇 Codex 模型。Claude 是選用來源；不要登出、切換或操作已在使用的 Claude Code。`doctor` 只讀取登入狀態。
+- 安裝者自行安裝 Codex CLI 與／或 Claude Code，兩者地位相同，至少一個可用；帳號在 Bridge 管理台設定成裝置帳號（D-56），不使用本機 CLI 的登入。串接示範預設 Codex 模型只是範例，可改用任一已就緒的模型。不要登出、切換或操作已在使用的 Claude Code／Codex。`doctor` 只讀取登入狀態。
 - macOS 的登入鑰匙圈需要可用；首次存取可能顯示系統授權提示，由使用者處理。SSH 的未解鎖 Keychain 不能視為可完成首次部署。程式不改用明文檔繞過此限制。
 
 ## 原始碼安裝
