@@ -79,6 +79,8 @@ def serve(args, instance, lifetime):
     lifetime.callback(store.close)
     runtime=Runtime(store)
     lifetime.callback(runtime.stop)
+    # D-59: account model lists and prices at start, then every 24 hours.
+    runtime.models.start(runtime.pricing)
     try: api=ApiServer(runtime,port=args.port)
     except OSError:
         if args.headless or (sys.platform=='win32' and args.background): return 2

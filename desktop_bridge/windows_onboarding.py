@@ -337,7 +337,8 @@ class Onboarding:
                 value.update(key_id=kid, verification=None)
                 self.proof = None
                 self.save(value)
-            return {'id': kid, 'token': key, 'integration': integration(self.store, key=key)}
+            return {'id': kid, 'token': key, 'integration': integration(self.store, key=key,
+                    catalog=getattr(getattr(self.owner, 'runtime', None), 'models', None))}
         if action == 'verify':
             key, model = data.get('key'), data.get('model')
             if not isinstance(key, str) or len(key) > 256:

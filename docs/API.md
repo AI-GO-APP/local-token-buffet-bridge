@@ -18,7 +18,7 @@ Base URL `https://<自己的-worker>.<自己的-subdomain>.workers.dev/api/v1`�
 | GET `/api/v1/key` | R-33／D-55：OpenRouter 全部必填欄位。`usage` 為本 KEY 終身累計牌價成本，`usage_daily`／`usage_weekly`（週一起）／`usage_monthly` 依 UTC 計；刪除或清除收據不減少。輪替後的新 KEY 從 0 起算（與 OpenRouter 新 key 相同）。`limit`／`limit_remaining`／`limit_reset`／`effective_budget` 為 null、`budgets` 空、BYOK 用量 0（訂閱餘額不可查）；`rate_limit` 回本 KEY RPM。 |
 | GET `/api/v1/tools` | R-33：Bridge 提供的 server tools，目前空清單（D-53）。 |
 | GET `/bridge/v1/model-capabilities` | scope 下的模型、native id、availability／checked_at／expires_at 與 Decisions 驗證證據；不推論。 |
-| POST `/bridge/v1/models/refresh` | 空 object 更新能力資料，不推論；短時間重複刷新合併，參見下方快取規則。 |
+| POST `/bridge/v1/models/refresh` | 空 object 重新讀取裝置帳號的 Codex／Claude 模型清單並一起刷新 OpenRouter 牌價（D-59），不推論；短時間重複刷新合併，參見下方快取規則。 |
 | POST `/bridge/v1/models/probe` | 僅接受 model 與 protocol（chat／decisions）；固定合成輸入的真實推論，消耗用量／限流，沒有自訂 prompt。 |
 | POST `/api/alpha/decisions` | Jev 相容 state／questions body；200 answers 與 input_tokens／output_tokens／cost，逐題隔離、依原順序呼叫。不是 Jev 模型或校準機率。 |
 | POST `/api/v1/chat/completions`、`/v1/chat/completions` | 200 標準非串流 completion，或明確 error；不以 202 取代 completion。 |
@@ -32,14 +32,14 @@ Base URL `https://<自己的-worker>.<自己的-subdomain>.workers.dev/api/v1`�
 
 Decisions／模型查詢完整欄位與範例見 [專用指南](JEV-COMPATIBILITY.md)。Decisions 必填實際 model／state／questions，支援 noul、choice、score，最多 100 題；不接受 auto，不暗中換模型或重試。逐次按 CLI 回報實際模型核對後計價，再加總每次已計算成本，保留 cache／reasoning 細項；模型缺失／不符時回 502 並標記未知計量，不以請求模型捏造金額。失敗後同 KEY receipt 的 billing_status.complete／calls_started／calls_completed 區分已知成本與未完整計量，未知不是零。jobs／preflight 亦接受 Decisions body，去重包含 protocol 與問題／criteria 順序；trace／state／questions 不落地。
 
-模型快取 30 秒、成功／失敗推論證據 60 秒；登入檔／CLI 設定變動使證據失效，執行中偵測變動即停止後續題目。GET／refresh 不建立推論 thread／turn，Codex 只用 model/list；Claude 僅登錄與登入／近期推論證據。相同登入下 refresh 最短 5 秒合併，避免持 key 者反覆啟動 CLI 探查；登入世代改變不等待此間隔。這些變更只更新 repo Worker 範本，既有 Cloud 端點需另外授權部署；不得以本機通過宣稱新 HTTPS 路徑已驗證。
+D-59：模型清單來自裝置帳號本身，成功時快取 24 小時、失敗 300 秒後重試；Bridge 啟動時、每 24 小時、refresh 與帳號登入狀態變動時重新讀取，並一起刷新 OpenRouter 牌價。Codex 用 app-server model/list（含 hidden），清單外的已登錄模型標為 unavailable `not_in_account_catalog` 並從模型列表移除；Claude 用 stream-json initialize 取得 /model 選單，只新增模型（Claude 也接受選單外的明確 ID）。成功／失敗推論證據 60 秒；登入檔／CLI 設定變動使證據失效，執行中偵測變動即停止後續題目。GET／refresh 不建立推論 thread／turn，也不送任何訊息。相同登入下 refresh 最短 5 秒合併，避免持 key 者反覆啟動 CLI 探查；登入世代改變不等待此間隔。這些變更只更新 repo Worker 範本，既有 Cloud 端點需另外授權部署；不得以本機通過宣稱新 HTTPS 路徑已驗證。
 
 ## 頂層參數矩陣
 
 | 欄位 | 必填／型別／規則 |
 |---|---|
 | messages | 必填 array，1–100；一般模式 role／content／name，工具模式可帶 tool history。詳見下節。 |
-| model | 選填 string，不可 null；須已登錄或由 CLI 發現且 KEY 允許來源，推論前仍需有效牌價。省略、auto、openrouter/auto 使用保存的 default_model，不依內容自動選模型。後綴：`:thinking` 未指定 effort 時設 medium；`:free`／`:nitro`／`:floor`／`:exacto`／`:extended`／`:beta` 依 parameter_policy 丟棄回報或 400；`:online` 400。 |
+| model | 選填 string，不可 null；須已登錄或由 CLI 發現且 KEY 允許來源，推論前仍需有效牌價。省略、auto、openrouter/auto 使用保存的 default_model；帳號清單不含它時改用帳號可用的第一個模型（Codex 優先，D-59），不依內容自動選模型。後綴：`:thinking` 未指定 effort 時設 medium；`:free`／`:nitro`／`:floor`／`:exacto`／`:extended`／`:beta` 依 parameter_policy 丟棄回報或 400；`:online` 400。 |
 | models、route | 選填，最多 16 個模型 id；`route` 只接受 `fallback`。`model` 為主、`models` 依序備援；省略 model 時 models[0] 為主。只在前一模型尚無用量且屬推論前失敗（未登入、限流、模型不可用、無牌價、CLI 不可用）時切換；回應 model 為實際模型（D-52）。 |
 | stream | 選填 boolean，省略／false；true 回 400 unsupported_parameter（D-53）。 |
 | stream_options、cache_control、trace | 選填 object 或 null；驗證型別後丟棄。CLI 自動快取，`usage.prompt_tokens_details.cached_tokens` 如實回報；cache_control 也可放在 content part。 |

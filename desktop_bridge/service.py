@@ -249,15 +249,25 @@ class Runtime:
 
     def validate_request(self,body,caller,protocol):
         validator=validate_decisions if protocol=="decisions" else validate
-        try: return self.route(validator(body,self.store,caller))
+        settings=self.store
+        if isinstance(body,dict) and body.get("model") in (None,"auto","openrouter/auto") and not body.get("models"):
+            # D-59: an omitted/auto model uses the owner's default only while the accounts can use it.
+            try: default=self.models.default_model(caller["providers"])
+            except Exception: default=None
+            if default and default!=self.store.get("default_model"):
+                store=self.store
+                class DefaultSettings:
+                    def get(self,name): return default if name=="default_model" else store.get(name)
+                settings=DefaultSettings()
+        try: return self.route(validator(body,settings,caller))
         except BridgeError as error:
             if error.category!="model_not_found": raise
         # Discovered native IDs can be called without mutating the owner's model registry.
         registered=self.store.get('models')
         merged=registered+[m for m in self.models.routing_models(caller) if not any(r['id']==m['id'] for r in registered)]
-        store=self.store
+        base=settings
         class RoutingSettings:
-            def get(self,name): return merged if name=='models' else store.get(name)
+            def get(self,name): return merged if name=='models' else base.get(name)
         return self.route(validator(body,RoutingSettings(),caller))
 
     def route(self,spec):
@@ -611,6 +621,7 @@ class Runtime:
                 if task.key_id==kid and not task.done.is_set(): task.cancel.set()
 
     def stop(self):
+        if hasattr(self.models,'stop'): self.models.stop()
         with self.condition:
             self.stopped=True
             for task in self.tasks.values():

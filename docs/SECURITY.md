@@ -46,7 +46,7 @@ Windows 全依賴及 announce signer 子集使用 published artifact SHA256 鎖�
 
 0.9 也在 Windows 共用啟動入口安裝同一獨占 listener adapter，涵蓋新版 source／ZIP；原生入口保留保護。Windows background 若埠占用則安靜回 exit 2，不跳出 Tk 對話框或搶占埠；Mac 分支不變。直接嵌入 Python 類別的開發者仍須自行選擇適當 server adapter，不將這些 entrypoint 保護宣稱成 stdlib 全域保證。
 
-模型發現僅以 stat metadata 識別登入世代，不讀取／輸出 auth.json；唯讀 Codex model/list 不建立推論 thread。refresh 最短 5 秒合併、一般快取 30 秒，避免重複持 KEY 探查啟動 CLI。這不是防已接管 OS 的隔離，也不代表 picker 目錄證明訂閱權限。新路徑只交付 Worker 範本，未獲部署授權時不得聲稱外部新路徑已修補／可用。
+模型發現僅以 stat metadata 識別登入世代，不讀取／輸出 auth.json；唯讀 Codex model/list 不建立推論 thread。refresh 最短 5 秒合併、模型清單快取 24 小時（失敗 300 秒，D-59），避免重複持 KEY 探查啟動 CLI；清單只在裝置帳號的隔離 profile 讀取，不動擁有者自己的 CLI 登入。這不是防已接管 OS 的隔離，也不代表 picker 目錄證明訂閱權限。新路徑只交付 Worker 範本，未獲部署授權時不得聲稱外部新路徑已修補／可用。
 
 ## 0.9.7-mac.1 驗證預算（D-34／D-35）
 

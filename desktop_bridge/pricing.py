@@ -41,8 +41,9 @@ def amount(value):
 def catalog_model(model):
     native=model['native']
     if model['provider']=='codex':return 'openai/'+native
-    match=re.fullmatch(r'claude-(haiku|sonnet|opus)-(\d+)-(\d+)(?:-\d{8})?',native)
-    if match:return 'anthropic/claude-'+match[1]+'-'+match[2]+'.'+match[3]
+    # Any Claude family the account lists (D-59), e.g. claude-fable-5-2 -> anthropic/claude-fable-5.2.
+    match=re.fullmatch(r'claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?',native)
+    if match:return 'anthropic/claude-'+match[1]+'-'+match[2]+('.'+match[3] if match[3] else '')
     if model['provider']=='claude' and native==model['id'].removeprefix('anthropic/'):return model['id']
     raise BridgeError(503,'pricing_unavailable','無法對應實際 CLI 模型的 OpenRouter 牌價；未執行推論。','model')
 
@@ -224,6 +225,12 @@ class Catalog:
             check()
             self.failed_at=now
             raise BridgeError(503,'pricing_unavailable','OpenRouter 牌價暫時不可用；未執行推論，請稍後再試。') from None
+
+    def refresh(self):
+        """Fetch OpenRouter's prices now (D-59: together with every model-list refresh). A failure
+        keeps the last saved prices and is retried as usual."""
+        with locked(self.lock):
+            self._refresh(self.clock())
 
     def listing(self,model):
         """OpenRouter's public pricing object for a model listing, refreshed like inference quotes.

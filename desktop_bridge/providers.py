@@ -319,7 +319,15 @@ def auth_generation(provider, settings, key_profile=None):
 
 
 def list_codex_models(settings, key_profile=None):
-    """Read-only app-server handshake; no thread, turn, or model inference."""
+    """Visible models of the account behind ``key_profile`` (the device account, D-56)."""
+    return codex_catalog(settings, key_profile)["models"]
+
+
+def codex_catalog(settings, key_profile=None):
+    """Read-only app-server handshake; no thread, turn, or model inference.
+
+    D-59: lists hidden models too, so the result is the account's complete set. ``models`` are the
+    visible ones a caller may pick; ``hidden`` are usable only when the owner registered them."""
     if key_profile is not None:
         _require_isolation(key_profile)
     with tempfile.TemporaryDirectory(prefix="aigo-models-",
@@ -370,29 +378,90 @@ def list_codex_models(settings, key_profile=None):
         try:
             request("initialize", {"clientInfo": {"name": "aigo_model_discovery", "version": "1.0"}})
             child.proc.stdin.write(b'{"method":"initialized","params":{}}\n'); child.proc.stdin.flush()
-            result, cursor, seen = [], None, set()
+            result, hidden, cursor, seen = [], [], None, set()
             for _ in range(20):
-                page = request("model/list", {"limit": 100, "includeHidden": False, **({"cursor": cursor} if cursor else {})})
+                page = request("model/list", {"limit": 100, "includeHidden": True, **({"cursor": cursor} if cursor else {})})
                 if not isinstance(page.get("data"), list): raise ValueError("Invalid model catalog")
                 for model in page["data"]:
-                    if isinstance(model, dict) and not model.get("hidden") and isinstance(model.get("model"), str):
-                        result.append(model["model"])
+                    if isinstance(model, dict) and isinstance(model.get("model"), str):
+                        (hidden if model.get("hidden") else result).append(model["model"])
                 cursor = page.get("nextCursor")
-                if cursor is None: return sorted(set(result))
+                if cursor is None: return {"models": sorted(set(result)), "hidden": sorted(set(hidden) - set(result))}
                 if not isinstance(cursor, str) or cursor in seen: break
                 seen.add(cursor)
             raise ValueError("Invalid model pagination")
         finally: child.close()
 
 
+def list_claude_models(settings, key_profile=None):
+    """D-59: the account's model picker from Claude Code's stream-json ``initialize`` control
+    request (the same list its /model menu shows). No user message is sent: no inference."""
+    if key_profile is not None:
+        _require_isolation(key_profile)
+    with tempfile.TemporaryDirectory(prefix="aigo-models-",
+                                     dir=None if key_profile is None else key_profile.ensure().work) as cwd:
+        budget=current()
+        deadline=time.monotonic()+min(15,budget.remaining()) if budget else time.monotonic()+15
+        command=[executable("claude",settings),"-p","--input-format","stream-json","--output-format","stream-json","--verbose"]
+        child = Child(command, cwd, environment(key_profile,"claude",settings))
+        lines = queue.Queue(maxsize=256)
+        def reader():
+            try:
+                while True:
+                    line = child.proc.stdout.readline(4_000_001)
+                    if not line or len(line) > 4_000_000: break
+                    try: lines.put_nowait(line)
+                    except queue.Full: break
+            except (OSError,ValueError): pass
+            finally:
+                try: lines.put_nowait(b"")
+                except queue.Full: pass
+        def drain():
+            try:
+                while child.proc.stderr.read(65536): pass
+            except (OSError,ValueError): pass
+        threading.Thread(target=reader, daemon=True).start()
+        threading.Thread(target=drain, daemon=True).start()
+        try:
+            child.proc.stdin.write(b'{"type":"control_request","request_id":"aigo-models","request":{"subtype":"initialize"}}\n')
+            child.proc.stdin.flush()
+            while time.monotonic() < deadline:
+                check()
+                try: line = lines.get(timeout=.1)
+                except queue.Empty: continue
+                if not line: break
+                try: message = json.loads(line)
+                except ValueError: continue
+                if not isinstance(message, dict) or message.get("type") != "control_response": continue
+                response = message.get("response") or {}
+                if response.get("request_id") != "aigo-models": continue
+                models = (response.get("response") or {}).get("models")
+                if not isinstance(models, list): break
+                return sorted({m["resolvedModel"] for m in models if isinstance(m, dict) and isinstance(m.get("resolvedModel"), str)
+                               and NATIVE_ID.fullmatch(m["resolvedModel"])})
+            check()
+            raise BridgeError(503, "model_discovery_unavailable", "CLI 模型目錄暫時不可用。")
+        finally: child.close()
+
+
+NATIVE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
+
+
 def model_snapshot(provider, settings, key_profile=None):
+    """D-59: the account's own model list from each official CLI (no inference). ``authoritative``
+    means a registered model missing from it is not usable (Codex refuses it with a ChatGPT account);
+    Claude Code also runs explicit model IDs outside its picker, so there it only adds models."""
     extra = {"key_profile": key_profile} if key_profile is not None else {}
     ready = status(provider, settings, timeout=5, **extra)["ready"]
     if not ready: return {"ready": False, "models": None, "source": "provider_authentication"}
-    if provider == "claude":
-        # Claude subscription CLI has no reliable equivalent of an API-key model list.
+    if provider == "claude" and key_profile is None:
+        # Never start Claude Code on the owner's own login; discovery runs in an isolated profile only.
         return {"ready": True, "models": None, "source": "registration"}
-    try: return {"ready": True, "models": list_codex_models(settings, **extra), "source": "cli_catalog"}
+    try:
+        if provider == "claude":
+            return {"ready": True, "models": list_claude_models(settings, **extra), "source": "cli_catalog", "authoritative": False}
+        catalog = codex_catalog(settings, **extra)
+        return {"ready": True, "models": catalog["models"], "hidden": catalog["hidden"], "source": "cli_catalog", "authoritative": True}
     except Exception:
         check()
         return {"ready": True, "models": None, "source": "discovery_unavailable"}
