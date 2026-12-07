@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.15：以 core 0.9.28 重新打包 Windows internal 安裝器，帶入 Key／Token 用詞統一。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.14：以 core 0.9.27 重新打包 Windows internal 安裝器，帶入帳號模型清單與牌價定期更新（D-59）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.13：以 core 0.9.26 重新打包 Windows internal 安裝器，帶入 D-58 profile 綁定保留與 D-57 修正。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.12：以 core 0.9.25 重新打包 Windows internal 安裝器，帶入 Claude 長效 token 自動保存（D-57）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
@@ -14,6 +15,12 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.28] - 2026-12-08
+
+- Key／Token 用詞統一：發給呼叫端呼叫 AI 服務的叫 Key，Bridge 取得 Codex／Claude 額度的訂閱憑證叫 Token，介面、程式字串、註解與文件一律寫英文（不再用「金鑰」「API 金鑰」「長效 token」「KEY」）。管理台登入憑證改稱 Console session，Worker 配對 secret 改稱 Device Secret。
+- `/manage/keys/create|rotate` 與精靈 `create-key` 回 `key` 欄位；同值的 `token` 欄位保留給舊版呼叫端。
+- 新增 `tools/lint_glossary.py` 與 CI 步驟，用詞規則見 CONTEXT.md。
 
 ## [0.9.27] - 2026-12-08
 
