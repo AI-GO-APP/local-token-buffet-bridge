@@ -1,7 +1,7 @@
 /**
  * aigo-llm-bridge 的瀏覽器客戶端(Custom App 前端用;整個檔案複製到 src/lib/bridge.ts)。
  *
- * - session token 由 Server Action `bridge_session` 換來(source 金鑰不進瀏覽器),快到期自動換新
+ * - session token 由 Server Action `bridge_session` 換來(source Key 不進瀏覽器),快到期自動換新
  * - 串流直連 Bridge:Custom App 執行頁的 CSP 只允許 *.ai-go.app,Bridge 部署成 Hosted App 正好在範圍內
  * - 串流完整的判斷:收到 [DONE] 且之前沒有 error 事件(Hosted 單一請求 300 秒一到會直接斷線,不會有錯誤狀態碼)
  * - model 預設 "auto":依使用者自己選的優先順序,在「我的電腦(Claude Code)」與「雲端(OpenRouter)」之間主備切換;

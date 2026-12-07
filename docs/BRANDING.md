@@ -12,7 +12,7 @@ GitHub 組織是存放 repository 的帳戶 namespace，不是產品名稱或執
 
 產品改名不遷移或重建任何使用中的資料。既有設定檔、DPAPI／Keychain 服務識別、安裝 pack ID、可執行檔相容名稱、自動啟動登錄、更新公鑰與 channel 維持相同。文件中程式碼區段保留必要的既有技術識別，避免使用者依文件操作時找不到原安裝。它們不是產品品牌，也不代表外部平台整合。
 
-裝置 ID、Worker 名稱、固定 endpoint、長效 client KEY、訂閱登入、SQLite metadata 與計價契約均不因改名而改變。不得為消除舊路徑字串而複製設定檔、重建 Worker、重新授權或輪替 KEY。
+裝置 ID、Worker 名稱、固定 endpoint、Key、訂閱登入、SQLite metadata 與計價契約均不因改名而改變。不得為消除舊路徑字串而複製設定檔、重建 Worker、重新授權或輪替 Key。
 
 新來源使用新 repo 連結。舊安裝內已簽署的更新設定及歷史 release 資產不覆寫；驗收須實際從舊網址下載，核對轉址後的簽章、目標、序號及資產 hash，再由原更新機制處理新版。
 

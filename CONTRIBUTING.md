@@ -29,10 +29,10 @@ python tools/lint_terms.py --require
 - Mac 使用 `VERSION` 的 Mac source 版號、`packaging/macos/build.py` 與 [Mac Release](docs/MACOS-RELEASE.md)。發布 main 的現行 BYO ZIP，必須有 clean commit／SHA256／真下載安裝與 owner 更新收據；不使用 legacy desktop 包。
 - 共用版本修改使用 `tools/version.py --bump <version>` 同步四常數與 client 副本並更新 CHANGELOG。Mac 版號也須通過相對 main 的新版本閘門。
 - 純 Markdown／允許的 QA 圖片收據不用升二進位版本；runtime、installer 或可執行 assets 不能偽裝成文件免除 gate。
-- 發布與升級是不同階段。確認公開匿名下載、套件來源、已安裝版本、原 device／URL／KEY／模型／metadata 保留與真 HTTPS 後，更新 repo QA／ACCEPTANCE。
+- 發布與升級是不同階段。確認公開匿名下載、套件來源、已安裝版本、原 device／URL／Key／模型／metadata 保留與真 HTTPS 後，更新 repo QA／ACCEPTANCE。
 
 ## 隱私與操作邊界
 
-原始 request／response、KEY、token、密碼、DPAPI／Keychain 或安裝者 profile 不進 repo、包或報告。程式碼與檔案路徑皆納入 terms／secret 檢查；作者姓名須符合公開 repo 規則，已核對的身分別名使用 `.mailmap`，不改寫歷史。
+原始 request／response、Key、token、密碼、DPAPI／Keychain 或安裝者 profile 不進 repo、包或報告。程式碼與檔案路徑皆納入 terms／secret 檢查；作者姓名須符合公開 repo 規則，已核對的身分別名使用 `.mailmap`，不改寫歷史。
 
-驗收使用合成內容與專用測試 KEY，結束撤銷；既有 owner KEY 保留，不建立替代 KEY 冒充升級保留。供應商 CLI 登入、Cloudflare OAuth、裝置 secret、client KEY、管理 token 各自獨立。不操作個人 CLI 視窗，不偷偷改 owner 電源／鎖定或部署 Worker。平台與外部變更只依本次使用者授權執行。
+驗收使用合成內容與專用測試 Key，結束撤銷；既有 owner Key 保留，不建立替代 Key 冒充升級保留。供應商 CLI 登入、Cloudflare OAuth、裝置 secret、Key、console session 各自獨立。不操作個人 CLI 視窗，不偷偷改 owner 電源／鎖定或部署 Worker。平台與外部變更只依本次使用者授權執行。

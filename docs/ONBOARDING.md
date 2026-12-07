@@ -1,6 +1,6 @@
 # Windows 首次安裝 onboarding
 
-Mac source 的獨立安裝、系統授權與原生視窗見 [Mac 設定](MACOS-SETUP.md)；共用部署／KEY／HTTPS 驗證契約，不套用 Windows UAC、DPAPI 或 Velopack。
+Mac source 的獨立安裝、系統授權與原生視窗見 [Mac 設定](MACOS-SETUP.md)；共用部署／Key／HTTPS 驗證契約，不套用 Windows UAC、DPAPI 或 Velopack。
 
 適用 Windows Velopack 0.8.0；發布狀態與實測範圍，見 [ACCEPTANCE](ACCEPTANCE.md)。本文件是操作契約，不能當成驗收通過證明。macOS 的安裝／權限／發布由其維護者另行處理。
 
@@ -12,9 +12,9 @@ Mac source 的獨立安裝、系統授權與原生視窗見 [Mac 設定](MACOS-S
 4. 檢查本地 LLM CLI。Codex（ChatGPT 訂閱）與 Claude Code（Claude 訂閱）地位相同，至少一個來源可用。不需要將供應商憑證輸入 Bridge。
 5. 安裝 Node.js 24.22.1+（或 22.23.4+）、Wrangler 4.152.0，以自己的瀏覽器完成 Cloudflare OAuth。明確選定自有 account ID。
 6. 選「一鍵部署並綁定」，或把「AI IDE 協作 prompt」貼給自己的 AI IDE。完成後重新檢查，確認固定 workers.dev endpoint、裝置已配對與 Relay 在線。
-7. 建立長效 KEY（預設 Claude／Codex 模型全開），保存到自己的服務端 secret，複製含 endpoint、KEY、model 與相容限制的第三方串接訊息。不要保存到公開 repo 或前端 bundle。
+7. 建立Key（預設 Claude／Codex 模型全開），保存到自己的服務端 secret，複製含 endpoint、Key、model 與相容限制的第三方串接訊息。不要保存到公開 repo 或前端 bundle。
 8. 選擇自己訂閱可用的模型，明確發出一次合成 HTTPS 測試。先 GET models，再 POST chat/completions；需回 PONG 且 `usage.cost` 是有限、非負數值。使用少量訂閱額度，未知結果不自動重試。失敗時留在精靈排錯，不能宣稱完成。
-9. 勾選已保存 KEY／交接訊息，按完成。交付模型及 native/provider 對應必須與本次真 HTTPS 測試相同，修改後需重新測試。完整 KEY 只在 RAM／剪貼簿，關閉精靈便清空；中途重啟需貼回已保存的 KEY 再測一次，不自動建立或撤銷 KEY。
+9. 勾選已保存 Key／交接訊息，按完成。交付模型及 native/provider 對應必須與本次真 HTTPS 測試相同，修改後需重新測試。完整 Key 只在 RAM／剪貼簿，關閉精靈便清空；中途重啟需貼回已保存的 Key 再測一次，不自動建立或撤銷 Key。
 
 目前精靈會顯示 CLI 安裝命令並啟動已安裝 CLI 的官方登入；**不自動安裝 Node/npm 或取得供應商密碼**。需新安裝 CLI 的人可自行依命令安裝，也可交給 AI IDE 完成。登入瀏覽器頁面仍由本人同意授權，一鍵 Worker 部署不代表能略過 OAuth。
 
@@ -32,7 +32,7 @@ codex login
 codex login status
 ```
 
-選 ChatGPT 訂閱登入，不選 API key。瀏覽器 callback 受限時，官方另有 `codex login --device-auth`；由本人啟用並完成，不把 auth.json 提供給 Bridge／發布者。上面是你自己終端機的登入；Bridge 推論用的是裝置帳號（D-56）：精靈或管理台「Codex」設定的「開啟登入」會在 Bridge 的帳號目錄另開官方 `codex login`，所有 KEY 共用，不讀你的 `~/.codex`。精靈只呼叫 `login status` 判斷來源，不以狀態檢查假裝已驗證模型／額度；最終 HTTPS 合成 POST 才證明當下可呼叫。
+選 ChatGPT 訂閱登入，不選 API key。瀏覽器 callback 受限時，官方另有 `codex login --device-auth`；由本人啟用並完成，不把 auth.json 提供給 Bridge／發布者。上面是你自己終端機的登入；Bridge 推論用的是裝置帳號（D-56）：精靈或管理台「Codex」設定的「開啟登入」會在 Bridge 的帳號目錄另開官方 `codex login`，所有 Key 共用，不讀你的 `~/.codex`。精靈只呼叫 `login status` 判斷來源，不以狀態檢查假裝已驗證模型／額度；最終 HTTPS 合成 POST 才證明當下可呼叫。
 
 Claude Code：依 [官方安裝說明](https://code.claude.com/docs/en/setup) 安裝，再使用 [CLI auth 指令](https://code.claude.com/docs/en/cli-reference)：
 
@@ -59,7 +59,7 @@ wrangler whoami --json
 
 「一鍵部署」沿用 `byo.configure → Cloudflare.verify → publish`：產生此裝置的本機專案、核對登入帳戶、部署、加密 pending 憑證、設定 Worker secret、實際 HTTPS 配對驗證、提交原 profile。重試不刪除 pending 或換 URL，既有帳戶／Worker／endpoint 不符便拒絕。Cloudflare Free 方案仍可能要求本人完成帳戶的 Workers 設定或接受適用方案；程式不購買、不代辦付款。
 
-AI IDE 模式會產生**這個安裝位置與原 data-dir 專用**的 prompt。它要求先讀隨附指南／BYO skill，用 `aigo-bridge.exe byo plan/deploy/status`，明確帳戶及同一 profile。使用者可透過 AI IDE 協作，不必安裝第二個模型 CLI 當作部署 agent。prompt 不含 client KEY、裝置配對 secret、Cloudflare token 或供應商憑證。產生 prompt 不代表已部署或授權其他 Cloud 專案。
+AI IDE 模式會產生**這個安裝位置與原 data-dir 專用**的 prompt。它要求先讀隨附指南／BYO skill，用 `aigo-bridge.exe byo plan/deploy/status`，明確帳戶及同一 profile。使用者可透過 AI IDE 協作，不必安裝第二個模型 CLI 當作部署 agent。prompt 不含 Key、裝置配對 secret、Cloudflare token 或供應商憑證。產生 prompt 不代表已部署或授權其他 Cloud 專案。
 
 若 AI IDE 在外部 CLI 完成部署，回精靈重新檢查；服務以同一 SQLite／DPAPI 讀取設定並重新啟動 Relay。若 URL 是已配置的正式入口，不能以「測試」名義換網址、重建 Worker 或修復其他團隊正在管理的 Cloud。
 
@@ -75,7 +75,7 @@ Windows 鎖定與休眠是不同狀態。API 的目標是主機持續運作，�
 | 電池 DC | 不更改全部 DC 索引，也不在拔電時更改使用者設定。 |
 | 備份與還原 | `windows-power.json` schema=2 保存原計畫、專用 GUID、三項原 AC/DC 及 unsupported。不含 HKCU 值或憑證。還原原計畫；若 owner 已改選其他計畫，不擅自切回。 |
 | 組織休眠政策／廠商工具 | 不覆寫強制 AC 休眠政策；受限時保持安裝未完成，由裝置管理員處理。組織鎖定政策不阻擋這個步驟。廠商另行觸發的睡眠需實機驗證。 |
-| 登出、手動睡眠／休眠、關機、斷電、Windows 重啟 | 不攔截。URL／KEY 持久不表示主機關機或使用者尚未登入仍能推論。鎖定不可當成登出。 |
+| 登出、手動睡眠／休眠、關機、斷電、Windows 重啟 | 不攔截。URL／Key 持久不表示主機關機或使用者尚未登入仍能推論。鎖定不可當成登出。 |
 
 優先使用一般權限。只有電源計畫 ACL 不允許修改時，才由本人明確點選「電源權限不足時以管理員套用（UAC）」；不是為了禁止鎖定而提權，也不要求所有安裝者都通過 UAC。helper 僅處理三項電源設定／還原，從不寫原使用者或管理員 HKCU、不處理 LLM／Cloudflare 登入。取消或拒絕時保持未完成，禁止降低 UAC／企業防護。原值備份完成後才寫入，失敗嘗試還原，不假報成功。
 
@@ -89,11 +89,11 @@ Windows 鎖定與休眠是不同狀態。API 的目標是主機持續運作，�
 
 | 事件 | 精靈 | 裝置資料 |
 |---|---|---|
-| 新裝置／新 profile | 必須完成 | 新 device ID；沒有共享 endpoint／KEY。 |
-| Setup 全新安裝／解除後重裝 | after-install hook 產生新 installation ID；重走精靈 | 原外部 data-dir 若保留，URL／KEY／metadata 不刪、不輪替。電源同意及實測不能偽造。 |
-| 同一安裝日常啟動／關窗再開 | 完成者直接主畫面；未完成續接 | 不自動部署、不自動登入、不自動發 KEY。 |
-| 正常 Velopack A→B 更新 | 保留原 installation ID 與完成紀錄，不重跑 | 同 profile、KEY、URL、授權及 metadata；更新備份包含 onboarding／power。 |
-| 既有 0.7.x 升到首次提供精靈的版本 | 尚無紀錄者需跑一次；不憑舊 URL 當成已同意電源變更 | 既有服務／KEY／URL 保留，不因未完成精靈破壞原呼叫。 |
+| 新裝置／新 profile | 必須完成 | 新 device ID；沒有共享 endpoint／Key。 |
+| Setup 全新安裝／解除後重裝 | after-install hook 產生新 installation ID；重走精靈 | 原外部 data-dir 若保留，URL／Key／metadata 不刪、不輪替。電源同意及實測不能偽造。 |
+| 同一安裝日常啟動／關窗再開 | 完成者直接主畫面；未完成續接 | 不自動部署、不自動登入、不自動發 Key。 |
+| 正常 Velopack A→B 更新 | 保留原 installation ID 與完成紀錄，不重跑 | 同 profile、Key、URL、授權及 metadata；更新備份包含 onboarding／power。 |
+| 既有 0.7.x 升到首次提供精靈的版本 | 尚無紀錄者需跑一次；不憑舊 URL 當成已同意電源變更 | 既有服務／Key／URL 保留，不因未完成精靈破壞原呼叫。 |
 | CLI 訂閱登出／切換 | 不重建安裝，來源變未就緒由主畫面處理 | 裝置資料維持。 |
 
 完成紀錄不是安全授權，也不是永久健康證明。日後來源登入、Worker、電源或網路失效在主畫面顯示，不自動重播安裝的授權／部署。新一輪真 POST 需本人明確點選。

@@ -1,14 +1,14 @@
 # 模型查詢與 Jev 相容串接
 
-同一個 BYO Worker 現在提供模型查詢與 OpenRouter Jev Decisions 格式，推論仍由本機 CLI 的訂閱執行，不需要新增 OpenRouter API key。沿用原裝置與 key，不因新增端點建立另一個 Worker。
+同一個 BYO Worker 現在提供模型查詢與 OpenRouter Jev Decisions 格式，推論仍由本機 CLI 的訂閱執行，不需要新增 OpenRouter API key。沿用原裝置與 Key，不因新增端點建立另一個 Worker。
 
-## 查詢這把 key 可見的模型
+## 查詢這把 Key 可見的模型
 
 所有端點帶 `Authorization: Bearer $LLM_BRIDGE_KEY`。origin 是本裝置的完整 Worker origin，不含 `/api/v1`。
 
 | 方法及路徑 | 行為 |
 |---|---|
-| GET `/api/v1/models` 或 `/v1/models` | 標準模型列表，套用 key scope，排除目前已知不可用的模型 |
+| GET `/api/v1/models` 或 `/v1/models` | 標準模型列表，套用 Key scope，排除目前已知不可用的模型 |
 | GET `/bridge/v1/model-capabilities` | 模型、native ID、availability、目錄證據與 Decisions 驗證狀態 |
 | POST `/bridge/v1/models/refresh`，body `{}` | 更新無推論能力資料 |
 | POST `/bridge/v1/models/probe` | 固定合成內容的真實推論，body 為 `{"model":"實際模型ID","protocol":"decisions"}` 或 protocol 為 `chat` |
@@ -21,13 +21,13 @@ GET 與 refresh 不執行推論；probe 會消耗訂閱用量，使用既有佇�
 
 `availability.state` 為 verified、unverified 或 unavailable，附 checked_at、expires_at、固定分類的 reason。catalog_listed 表示裝置帳號的 CLI 清單有列出。Codex model/list（含 hidden）是 ChatGPT 帳號可用模型的權威清單：不在其中的已登錄模型為 unavailable `not_in_account_catalog`（D-59）。Claude 以 initialize 讀 /model 選單，清單內模型會加入，登錄模型仍保留，再以實際結果驗證。列出不等於一定還有額度。
 
-目錄快取 24 小時（失敗 300 秒），近期推論證據有效 60 秒，只在 RAM。CLI 執行檔、設定與可觀測登入檔 metadata 改變會使證據失效，不讀取或外傳 credential 內容。供應商端無法觀測的撤銷仍以實際呼叫為準。scope 每次重新套用；撤銷 key 後不能查詢。
+目錄快取 24 小時（失敗 300 秒），近期推論證據有效 60 秒，只在 RAM。CLI 執行檔、設定與可觀測登入檔 metadata 改變會使證據失效，不讀取或外傳 credential 內容。供應商端無法觀測的撤銷仍以實際呼叫為準。scope 每次重新套用；撤銷 Key 後不能查詢。
 
 新發現的 Codex native model 以 `openai/<native-id>` 列出，Claude 的 `claude-<family>-<major>-<minor>` 以 `anthropic/claude-<family>-<major>.<minor>` 列出，可直接呼叫，不改寫模型登錄或預設。明確設定的別名及對應優先。沒有可核對牌價的模型會回 pricing_unavailable；出現在目錄不代表必定可計價。
 
 ## 從 Jev 遷移
 
-完整 URL 換成 `<origin>/api/alpha/decisions`，Authorization 換成 Bridge key，model 換成查詢並驗證的實際模型。保留 state、questions、criteria 與 provider.data_collection，不包成 messages，不需呼叫端增加 response_format。
+完整 URL 換成 `<origin>/api/alpha/decisions`，Authorization 換成 Bridge Key，model 換成查詢並驗證的實際模型。保留 state、questions、criteria 與 provider.data_collection，不包成 messages，不需呼叫端增加 response_format。
 
 例如已驗證可用的 Haiku 可用 `anthropic/claude-haiku-4.5`；Luna ID 以裝置回傳為準。它們是小模型建議，服務不會擅自替換指定模型。沒有執行 Jev 時，不用 typesafe/jev-1.13 偽裝同一模型。
 
@@ -64,13 +64,13 @@ GET 與 refresh 不執行推論；probe 會消耗訂閱用量，使用既有佇�
 
 usage.cost 延續 USD 的 OpenRouter 牌價估算，不是 OpenRouter 扣款，亦非訂閱費。[成本定義](OPENROUTER-PRICING.md)說明對應與 headers。無法核對模型或用量時明確失敗，不捏造金額。
 
-首次 POST 設定唯一 UUID 的 X-AIEA-Request-Id，同一 key 可 GET `/bridge/v1/receipts/<UUID>`。billing.usage 是已知成本，billing_status 包含 complete、calls_started、calls_completed。第二題中斷時保留第一題消耗，complete=false 代表仍有未核對消耗，不能當作免費；答案驗證失敗也可能有成本。
+首次 POST 設定唯一 UUID 的 X-AIEA-Request-Id，同一 Key 可 GET `/bridge/v1/receipts/<UUID>`。billing.usage 是已知成本，billing_status 包含 complete、calls_started、calls_completed。第二題中斷時保留第一題消耗，complete=false 代表仍有未核對消耗，不能當作免費；答案驗證失敗也可能有成本。
 
 結果只保留在 RAM 約 10 分鐘，之後收據仍有成本 metadata，不重播推論。不要對 408／斷線自動重試，可先查收據。公開標準 POST 約 90 秒，多題可能超時；長工作將相同 Decisions body POST 到 `/bridge/v1/jobs`，再 GET jobs。
 
 ## 安裝與升級驗收
 
-依[安裝提示詞](AI-AGENT-SETUP.md)及[第三方驗收](THIRD-PARTY-INTEGRATION.md)操作。沿用 URL、key 與帳戶綁定；新路徑需 Worker、本機 Relay、Bridge 都更新，舊 Worker 可能回 404。文件不是部署授權；本次若要求不部署，只做本機測試，明列外部新路徑未驗證。
+依[安裝提示詞](AI-AGENT-SETUP.md)及[第三方驗收](THIRD-PARTY-INTEGRATION.md)操作。沿用 URL、Key 與帳戶綁定；新路徑需 Worker、本機 Relay、Bridge 都更新，舊 Worker 可能回 404。文件不是部署授權；本次若要求不部署，只做本機測試，明列外部新路徑未驗證。
 
 官方參考：[OpenRouter Decisions](https://openrouter.ai/docs/api/api-reference/alphadecisions/submit-a-decisions-request)、[TypeSafe confidence](https://docs.typesafe.ai/confidence)、[Codex model/list](https://learn.chatgpt.com/docs/app-server)。
 
@@ -85,16 +85,16 @@ usage.cost 延續 USD 的 OpenRouter 牌價估算，不是 OpenRouter 扣款，�
 - 生成的 Python、PowerShell，以及解析後的 cURL URL／body 共 19 項 HTTP 範例驗證，已包含在上述 Python 數量內。
 - 真實 Codex CLI 的唯讀 model/list 列出 7 個模型；沒有為查詢執行推論。
 - 真實 openai/gpt-6-luna 三題請求 HTTP 200，15.966 秒，input_tokens 26,199、output_tokens 272，牌價估算 US$0.0027559。回傳模型與計價模型一致，收據 complete=true、3 started／3 completed，與回應成本相符。
-- 臨時 key 已撤銷，隔離資料目錄已清除；只記錄上述中繼資料，沒有保存 prompt、答案或憑證。
+- 臨時 Key 已撤銷，隔離資料目錄已清除；只記錄上述中繼資料，沒有保存 prompt、答案或憑證。
 
 同日，0.7.0 Windows 原生 ZIP 完成實際安裝驗收（不是從原始碼啟動服務）：
 
 - 建置兩支原生 EXE；隔離 profile 的 CLI、HTTP、文件連結與安裝包不含個人憑證／資料庫檢查通過。
 - 先暫停與排空原服務，備份 SQLite 及加密配對檔，再以 Install.ps1 覆蓋本機原生安裝。新 EXE 的雜湊與包內一致，/health 回報 0.7.0。
-- 已安裝服務查得 8 個模型，capabilities 與 refresh 不觸發推論，Claude scope 的 key 不顯示 Codex 模型。
+- 已安裝服務查得 8 個模型，capabilities 與 refresh 不觸發推論，Claude scope 的 Key 不顯示 Codex 模型。
 - 真實 anthropic/claude-haiku-4.5 三題（noul、choice、score）HTTP 200，36.096 秒，input_tokens 4,315、output_tokens 3,304，牌價估算 US$0.020835；response、計價 header 與收據模型一致，成本一致，complete=true、3 started／3 completed。
-- 原生 setup 的含一次性 key 提示詞包含新端點、原 body、成本及重試限制；直接使用其中的 Decisions 範例完成真實 Haiku 推論。
-- 再次覆蓋安裝後，同一驗收 key 仍可呼叫。原有 30 筆 key 雜湊與撤銷狀態、裝置身分、URL、Cloudflare 帳戶／Worker 綁定及加密配對檔逐項比對相同；驗收 key 最後撤銷且 HTTP 401。
+- 原生 setup 的含一次性 Key 提示詞包含新端點、原 body、成本及重試限制；直接使用其中的 Decisions 範例完成真實 Haiku 推論。
+- 再次覆蓋安裝後，同一驗收 Key 仍可呼叫。原有 30 筆 Key 雜湊與撤銷狀態、裝置身分、URL、Cloudflare 帳戶／Worker 綁定及加密配對檔逐項比對相同；驗收 Key 最後撤銷且 HTTP 401。
 - 上述輸入與回傳僅在記憶體處理，持久證據僅保留 allowlist 中繼資料。0.7.1 同步這些驗收文件與版本常數，推論程式與 0.7.0 相同。
 
 正式 Worker 未部署，新公開 HTTPS 路徑尚未驗證；macOS 實機尚未驗證。模型機率的業務準確度與原有 Jev 門檻仍需依應用資料量測。

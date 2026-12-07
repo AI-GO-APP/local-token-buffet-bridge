@@ -1,6 +1,6 @@
 """tools/scan_secrets.py 的規則。
 
-假金鑰都在執行時拼出來,這個測試檔本身才不會被掃描器擋下。
+假 Key 都在執行時拼出來,這個測試檔本身才不會被掃描器擋下。
 """
 
 import importlib.util

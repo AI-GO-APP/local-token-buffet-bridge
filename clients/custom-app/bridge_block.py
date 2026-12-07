@@ -9,7 +9,7 @@
 
 前置設定(一次):
   1. 外部服務:slug `llm-bridge`,base_url = Bridge 網址,timeout_ms 30000,授權給這個 app
-  2. secrets:BRIDGE_KEY(Bridge 發給這個 app 的 source 金鑰)、BRIDGE_PUBLIC_URL(Bridge 網址,前端直連用)
+  2. secrets:BRIDGE_KEY(Bridge 發給這個 app 的 source Key)、BRIDGE_PUBLIC_URL(Bridge 網址,前端直連用)
 
 回傳值一律是 dict,不丟例外;看 ok 判斷。錯誤代碼見 docs/09 §6。
 """

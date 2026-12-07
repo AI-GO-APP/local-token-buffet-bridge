@@ -1,11 +1,11 @@
 """執行期設定:全部從環境變數讀(Hosted App 的「環境變數」)。
 
 必要
-  BRIDGE_KEY__<SOURCE>      每個呼叫端一把金鑰;SOURCE 用大寫英數底線(例 BRIDGE_KEY__SALES_APP)
-  BRIDGE_SESSION_SECRET     簽 session token 與內部簽章用;沒設就由所有 source 金鑰衍生(換金鑰會讓舊 token 失效)
+  BRIDGE_KEY__<SOURCE>      每個呼叫端一把 Key;SOURCE 用大寫英數底線(例 BRIDGE_KEY__SALES_APP)
+  BRIDGE_SESSION_SECRET     簽 session token 與內部簽章用;沒設就由所有 source Key 衍生(換 Key 會讓舊 token 失效)
 
 後端
-  (local/* 不需要金鑰,靠使用者本人的 worker)
+  (local/* 不需要 API key,靠使用者本人的 worker)
   OPENROUTER_API_KEY        openrouter/* 用;auto 的雲端那一側通常是它
   ANTHROPIC_API_KEY         anthropic/* 用(選填)
 
@@ -35,7 +35,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-VERSION = "0.9.27"
+VERSION = "0.9.28"
 _SOURCE_RE = re.compile(r"^BRIDGE_KEY__([A-Z0-9_]{1,40})$")
 
 

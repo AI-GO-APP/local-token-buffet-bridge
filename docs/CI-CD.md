@@ -2,7 +2,7 @@
 
 Windows installer regression 與 publish 均執行 `tools/verify_windows_machine.py parent` 的實際跨使用者／Terminal Services session 閘門。只在可拋棄 Actions runner 建立暫時標準帳號及 SYSTEM 測試 broker，驗證後移除；不在使用者工作站執行、不隨產品安裝、不使用真訂閱或部署 Worker。密碼不落檔或 argv，child 不繼承 CI credentials；artifact 只上傳 acceptance／經篩選的失敗類別，不包含 token handle 指令或設定檔。
 
-所有平台共用 `python tools/lint_branding.py`，檢查產品文字及 repo 連結；Windows 原生 renderer 另外檢查實際頁面標題、側欄與頁面文字。識別與既有安裝相容性契約見 [BRANDING](BRANDING.md)。
+所有平台共用 `python tools/lint_branding.py`，檢查產品文字及 repo 連結；`python tools/lint_glossary.py` 檢查 [Key／Token 用詞](../CONTEXT.md)；Windows 原生 renderer 另外檢查實際頁面標題、側欄與頁面文字。識別與既有安裝相容性契約見 [BRANDING](BRANDING.md)。
 
 本文件參照 AI EA 的分平台、來源／包／宣布／安裝證據分層，描述 **Bridge 自己的實作**。不複製 AI EA Cloud 的授權、Supabase、發布 RPC 或跨平台 UUID 協定；本專案沒有中央 Supabase，BYO Worker 也不是軟體更新站。
 
@@ -49,11 +49,11 @@ python tools/verify_installer_update.py --output <全新隔離輸出目錄> --vp
 ## 不同層級的放行條件
 
 1. **source**：需求／schema／API／設計／decision／onboarding／操作文件同步；單元與整合回歸通過。
-2. **native verified**：真包 self-test、隔離 Setup／A→B／重啟／KEY／URL／metadata；權限類另註實際 OS 或 fake。
+2. **native verified**：真包 self-test、隔離 Setup／A→B／重啟／Key／URL／metadata；權限類另註實際 OS 或 fake。
 3. **merged**：功能分支 PR，正確 target CI 全綠，squash merge 到 main。資料／隱私／原生權限／雲端帳戶由 reviewer 檢查，不只看 coverage。
 4. **built/staged**：從 clean main commit 建，artifacts.json、self-test.json、版本／pack ID／來源／公鑰／hash 一致；不含 `.desktop-data`、使用者 `.wrangler`、DPAPI、私鑰或 raw I/O。
 5. **announced**：發布器驗公開匿名回讀與簽署 policy；序號遞增、不可覆寫同版／降 floor；結果另記 release receipt。
-6. **installed-verified**：使用既有裝置／profile 的日常更新入口，核對新版、原 URL／KEY／device／metadata／訂閱與啟動。不驗外網就明列「外網未驗」，不以 HTTPS 安裝檔下載冒稱 LLM HTTPS 通過。
+6. **installed-verified**：使用既有裝置／profile 的日常更新入口，核對新版、原 URL／Key／device／metadata／訂閱與啟動。不驗外網就明列「外網未驗」，不以 HTTPS 安裝檔下載冒稱 LLM HTTPS 通過。
 
 任何階段失敗保持原已宣布渠道；不可用盲目重跑、覆寫已發布附件、換公鑰／帳戶或刪資料規避。若已宣布後出錯，用更高版本修復，見 [Release 故障手冊](RELEASE.md)。純文件收據 PR 可不升二進位版本；程式／包改動需要對應 Windows 或 core 版本，不冒用另一平台版號。
 
@@ -61,7 +61,7 @@ python tools/verify_installer_update.py --output <全新隔離輸出目錄> --vp
 
 - Actions `contents:read` 預設；只有 Windows announce job `contents:write`，concurrency 不取消已開始的發布。
 - repo variable `BRIDGE_WINDOWS_UPDATE_PUBLIC_KEY`；`windows-internal` environment secret `BRIDGE_WINDOWS_UPDATE_PRIVATE_KEY`。`BANNED_TERMS` 為掃描秘密；不是更新／推論憑證。
-- 不把 Cloudflare account token、DEVICE_KEY、provider auth、client KEY 或 Windows 使用者資料放進 CI。測試只使用臨時 signer／合成 profile。
+- 不把 Cloudflare account token、DEVICE_KEY、provider auth、Key 或 Windows 使用者資料放進 CI。測試只使用臨時 signer／合成 profile。
 - QA artifact 只保存 allowlist 結果；GitHub artifact 保留期依 workflow／repo 設定，不把它當永久交付。永久產品驗收寫 repo `docs/qa/`，且去除憑證／個人資料。
 - pin 升級、runner 變更、UI adapter、installer hook、policy schema、公鑰輪替需相對應原生閘門。正常發布沿用更新 signer；丟失／疑似洩漏 signer 先停止宣布並單獨提出可信遷移，不自動信任新公鑰。
 

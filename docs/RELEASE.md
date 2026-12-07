@@ -26,8 +26,8 @@ gh run watch <本次 run ID> --repo AI-GO-APP/local-token-buffet-bridge --exit-s
 `announce=false` 僅建立候選 artifact。`announce=true` 仍會先完整 package／native gates，失敗不宣布。不要同時發兩個相同 Windows 版本；發布 workflow 已序列化。這不是部署 Cloudflare，也不觸發 Mac release。
 
 5. 核對每版 tag `windows-installer-internal-v<版本>` 的 Setup、full nupkg、feed、artifacts.json、self-test.json，以及固定 tag `windows-updates-internal` 的 `windows-x64-internal-policy.json`。發布器已匿名下載回讀，維護者仍要讀 receipt／結果，不只看 run green。
-6. 日常更新入口排空原 Bridge → 備份 SQLite／DPAPI／onboarding／power → 停自有 service/viewer → Velopack 替換 → 同 data-dir 重啟。確認原 KEY 可用、URL/device ID/hash/metadata 不變、安裝版本／commit 正確、完成者精靈未重開、未擅自部署或重新登入。
-7. 更新 `docs/qa/<日期>-<版本>-windows.md`、[ACCEPTANCE](ACCEPTANCE.md)、Release notes，再以文件 PR merge。報告區分本機 API、外部 Worker HTTPS、真 LLM、UI、native permissions；不放完整 KEY／token／原始內容。
+6. 日常更新入口排空原 Bridge → 備份 SQLite／DPAPI／onboarding／power → 停自有 service/viewer → Velopack 替換 → 同 data-dir 重啟。確認原 Key 可用、URL/device ID/hash/metadata 不變、安裝版本／commit 正確、完成者精靈未重開、未擅自部署或重新登入。
+7. 更新 `docs/qa/<日期>-<版本>-windows.md`、[ACCEPTANCE](ACCEPTANCE.md)、Release notes，再以文件 PR merge。報告區分本機 API、外部 Worker HTTPS、真 LLM、UI、native permissions；不放完整 Key／token／原始內容。
 
 ## Policy-only：強制更新及續期
 
@@ -49,9 +49,9 @@ gh workflow run windows-installer-publish.yml --repo AI-GO-APP/local-token-buffe
 | signer 不符／hash 不符／序號倒退 | 保持舊服務，不繞過驗證；核對原 signer、公鑰、不可變 asset。將不一致視為失敗，不能加 verify=false。 |
 | 排空超時 | 保留正在執行工作並恢復原接單設定；未知結果不可重送。 |
 | apply／重啟失敗 | 保留 pending.json／原 metadata 備份。只在原版本原 schema 允許 `update recover` 恢復接單；不得把舊 DB 備份覆蓋新版。若版本或 schema 已變更，出更高版修復。 |
-| 訂閱登入失效 | 依本人 CLI 授權流程處理；不換 Worker／URL／client KEY。 |
+| 訂閱登入失效 | 依本人 CLI 授權流程處理；不換 Worker／URL／Key。 |
 | Worker health 500／1101 或離線 | 與 installer 更新分開記錄；Windows 成功不能宣稱 Cloud 已好。安裝者確認自有帳戶與原 Worker後另行處理，不未經授權重建或更動另一團隊 Cloud。 |
-| 精靈中途關窗／重啟 | 沿用同一 profile，重新檢查；保存的 KEY 可貼回繼續真 POST。不自動重播部署／推論，也不自動輪替 KEY。 |
+| 精靈中途關窗／重啟 | 沿用同一 profile，重新檢查；保存的 Key 可貼回繼續真 POST。不自動重播部署／推論，也不自動輪替 Key。 |
 | 電源權限不足／組織休眠政策 | 安裝保持未完成，找裝置管理員。按原備份還原，不關閉 UAC／MDM，保留鎖定；不假報永不休眠。 |
 
 ## 發布收據 checklist
@@ -59,10 +59,10 @@ gh workflow run windows-installer-publish.yml --repo AI-GO-APP/local-token-buffe
 - [ ] Windows 版本、core 版本、commit、branch/main ancestry、pack ID、channel、dirty=false、redistributable=true。
 - [ ] PR 與相關 CI run URL、測試數、未驗範圍、native Setup／update／power receipt、測試 profile 與正式 profile 區別。
 - [ ] Setup／full／feed 大小及 SHA256、公鑰 fingerprint、policy sequence／minimum／expires、公開匿名回讀。
-- [ ] 安裝版前後版本及 commit、原 URL/device/KEY/hash/DPAPI/metadata、完成精靈狀態、啟動與已知外部故障。
-- [ ] 測試 KEY 撤銷；正式交付 KEY 有效且由擁有者保存；不把兩者混淆。
+- [ ] 安裝版前後版本及 commit、原 URL/device/Key/hash/DPAPI/metadata、完成精靈狀態、啟動與已知外部故障。
+- [ ] 測試 Key 撤銷；正式交付 Key 有效且由擁有者保存；不把兩者混淆。
 - [ ] Release notes／QA／ACCEPTANCE 與隨包文件同步。公發簽章與未驗 Mac／Cloud 不列通過。
 
-所有檔案與終端 log 都只允許中繼資料，不為了 release debug 加入原始 request/response、完整 client KEY、DPAPI 明文或 provider auth。
+所有檔案與終端 log 都只允許中繼資料，不為了 release debug 加入原始 request/response、完整 Key、DPAPI 明文或 provider auth。
 
-Windows 0.8.1 的安全邊界、依賴與 Schema／CLI 傳輸限制見 [SECURITY](SECURITY.md)；更新不重新授權 CLI、不重建 endpoint 或 KEY，也不自動部署 Worker。
+Windows 0.8.1 的安全邊界、依賴與 Schema／CLI 傳輸限制見 [SECURITY](SECURITY.md)；更新不重新授權 CLI、不重建 endpoint 或 Key，也不自動部署 Worker。

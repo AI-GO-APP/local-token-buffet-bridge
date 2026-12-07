@@ -12,8 +12,8 @@
 
 環境變數:
   BRIDGE_URL        Bridge 網址(https://<your-bridge>.deploy.ai-go.app)
-  BRIDGE_KEY        Bridge 發給這個服務的 source 金鑰
-  BRIDGE_SOURCE     選填;給了就改用 HMAC 簽章(金鑰不會出現在請求裡)
+  BRIDGE_KEY        Bridge 發給這個服務的 source Key
+  BRIDGE_SOURCE     選填;給了就改用 HMAC 簽章(Key 不會出現在請求裡)
   INTERNAL_KEY      上游呼叫這個服務用的共用密鑰(佔位身分機制用)
 """
 

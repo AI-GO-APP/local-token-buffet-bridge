@@ -48,7 +48,7 @@
 
 | 項目 | 推定做法 |
 |---|---|
-| 網路搜尋 | 照 OpenRouter 依請求啟用（`plugins`、`:online`、`openrouter:web_search`）。另提供 key 層級的停用開關，因為它會額外消耗訂閱額度 |
+| 網路搜尋 | 照 OpenRouter 依請求啟用（`plugins`、`:online`、`openrouter:web_search`）。另提供 Key 層級的停用開關，因為它會額外消耗訂閱額度 |
 | shell 與 `bash` 的代管沙箱模式 | 列為例外，理由見 §3 |
 
 ## 1. API 面
@@ -66,11 +66,11 @@
 | Batch API（半價、24 小時） | 無；`/bridge/v1/jobs` 是單筆非同步，結果只在 RAM 留 10 分鐘 | 不做 | 訂閱沒有批次折扣；24 小時結果保存違反 D-04 原文不落地 |
 | Files API、Containers | 無 | 不做 | 同樣違反 D-04；檔案以 request 內嵌方式處理（§3） |
 | Generation 查詢（`GET /api/v1/generation?id=`） | 只有 `/bridge/v1/receipts/{uuid}`，要呼叫端自帶 UUID | Bridge | 用既有 SQLite metadata 回 token、cost、model、耗時；不含原文 |
-| 目前 key 資訊（`GET /api/v1/key`）、Credits | 無 | Bridge／例外 | key 的 label、RPM、終身與日／週／月累計牌價成本可回（D-55）；訂閱餘額查不到，credits 屬例外 |
+| 目前 Key 資訊（`GET /api/v1/key`）、Credits | 無 | Bridge／例外 | Key 的 label、RPM、終身與日／週／月累計牌價成本可回（D-55）；訂閱餘額查不到，credits 屬例外 |
 | Models（`GET /api/v1/models`） | 有，但每個模型只回 id、name、owned_by 和一份寫死的 `supported_parameters` | Bridge | 補 `pricing`（已有牌價目錄）、`context_length`、`architecture.input_modalities`，`supported_parameters` 依模型來源如實列出 |
 | Server tools 目錄（`GET /api/v1/tools`） | 無 | Bridge | 列出 Bridge 實際支援的 server tools |
 | 模型 endpoints、providers 清單 | 無 | Bridge | 每個模型固定一個 endpoint，可回靜態結果 |
-| Presets、Workspaces、Guardrails、Observability／Broadcast、BYOK、OAuth、Organization、SCIM | 無 | 例外 | 這些是 OpenRouter 帳號平台功能，不是模型能力；Bridge 的 key 管理在本機管理台 |
+| Presets、Workspaces、Guardrails、Observability／Broadcast、BYOK、OAuth、Organization、SCIM | 無 | 例外 | 這些是 OpenRouter 帳號平台功能，不是模型能力；Bridge 的 Key 管理在本機管理台 |
 
 ## 2. chat completions 請求參數
 
@@ -94,7 +94,7 @@
 | `reasoning.summary` | 400 | 原生（Codex） | 無對應 | 設定鍵 `model_reasoning_summary`（介面存在） | Codex 映射；Claude 依 2.4 |
 | `verbosity` | 未知欄位 400 | 原生（Codex）／部分（Claude） | 與 `--effort` 共用同一個旗標，OpenRouter 也是映射到 Anthropic 的 effort | 設定鍵 `model_verbosity`（介面存在） | Codex 直接映射；Claude 在沒給 reasoning effort 時才採用 |
 | `provider`（完整 ProviderPreferences） | 只收 `data_collection` | Bridge | — | — | `only`／`ignore`／`order` 對 `anthropic`、`openai` 兩個來源求值；`max_price` 對牌價目錄求值；`require_parameters` 見 2.4；`allow_fallbacks:false` 時只允許 `order` 內的來源（OpenRouter 的 allow_fallbacks 指供應商備援，與 `models` 無關）；`sort`、延遲與吞吐偏好接受但無作用（每個模型只有一個 endpoint）。`zdr:true`、`tee:true`、`enforce_distillable_text:true`、不含 `unknown` 的 `quantizations` 無法保證，比照 OpenRouter 回「沒有符合的 endpoint」 |
-| `plugins`：`web`，以及 `:online` 後綴、`openrouter:web_search` server tool | 400，兩個 CLI 的網路搜尋都被明確關閉 | 原生（待 spike） | 內建 `WebSearch` 工具（介面存在），搜尋在供應商端執行 | 設定鍵 `web_search`（現在設為 `disabled`） | 依請求開啟，只開供應商代管的搜尋，不開本機工具。引用轉成 `annotations` 的 `url_citation`。key 層級可停用 |
+| `plugins`：`web`，以及 `:online` 後綴、`openrouter:web_search` server tool | 400，兩個 CLI 的網路搜尋都被明確關閉 | 原生（待 spike） | 內建 `WebSearch` 工具（介面存在），搜尋在供應商端執行 | 設定鍵 `web_search`（現在設為 `disabled`） | 依請求開啟，只開供應商代管的搜尋，不開本機工具。引用轉成 `annotations` 的 `url_citation`。Key 層級可停用 |
 | `plugins`：`file-parser` | 400，PDF 一律拒絕 | 原生（Claude，待 spike）／Bridge（Codex） | stream-json 輸入的 `document` 區塊 | app-server 輸入沒有 PDF 型別 | Claude 原生送 PDF；Codex 由 Bridge 在 RAM 內抽文字（等同 OpenRouter 的 `pdf-text` 引擎），不寫暫存檔 |
 | `plugins`：`response-healing` | 400 | Bridge | — | — | JSON 輸出驗證失敗時先做語法修復再驗一次。現在是直接回 502 |
 | `plugins`：`context-compression`（原 `transforms: middle-out`） | 400 | Bridge | — | — | 超過 context 時由 Bridge 截中段。需要各模型的 context 長度，0.9.20 尚未實作，先依 2.4 回報 |
@@ -156,7 +156,7 @@ OpenRouter 的 server tools 沒有一個在呼叫者的電腦上執行：shell �
 | `openrouter:datetime` | OpenRouter | Bridge | Bridge 直接回目前時間 |
 | `openrouter:apply_patch` | 呼叫端套用，OpenRouter 只驗 diff；僅 Responses | Bridge | 與工具提案 adapter 同類：模型產生 patch 提案，Bridge 驗格式後回傳，不碰任何檔案。隨 `/v1/responses` 一起做 |
 | `openrouter:bash`（預設 `engine:"auto"`） | 交回呼叫端執行；僅 Messages | Bridge | 同上，只產生指令提案。隨 `/v1/messages` 一起做 |
-| `openrouter:web_fetch` | OpenRouter、供應商或第三方抓取，可設 `allowed_domains`／`blocked_domains` | Bridge | 在 Cloudflare Worker 抓取並抽出內容，等同 OpenRouter 自己的 `openrouter` engine。不用 Claude Code 的 WebFetch，因為它會從供應端電腦連線，等於讓持 key 的人能探測 owner 的區網 |
+| `openrouter:web_fetch` | OpenRouter、供應商或第三方抓取，可設 `allowed_domains`／`blocked_domains` | Bridge | 在 Cloudflare Worker 抓取並抽出內容，等同 OpenRouter 自己的 `openrouter` engine。不用 Claude Code 的 WebFetch，因為它會從供應端電腦連線，等於讓持 Key 的人能探測 owner 的區網 |
 | `openrouter:shell`、`openrouter:bash` 的 `engine:"openrouter"` | OpenRouter 代管容器，按秒計費 | 例外 | 需要真正隔離的沙箱，在 Windows 上得靠 Docker、WSL 或 Windows Sandbox，等於在供應端電腦上維運一套容器服務。在供應端主機直接執行則違反安全邊界 |
 | Containers、subagent、image generation 以外的其他 server tools | OpenRouter | 逐項評估 | 依本表同一原則：呼叫端執行的做提案、雲端執行的放 Worker、需要沙箱的列例外 |
 
@@ -177,9 +177,9 @@ OpenRouter 的 server tools 沒有一個在呼叫者的電腦上執行：shell �
 
 | 項目 | OpenRouter | Bridge | 能不能補 |
 |---|---|---|---|
-| 瀏覽器直接呼叫（CORS） | 可 | 無 CORS，key 只能放服務端 | 技術上可加，但長效 key 進前端是 Bridge 明確不做的事；維持現狀 |
+| 瀏覽器直接呼叫（CORS） | 可 | 無 CORS，Key 只能放服務端 | 技術上可加，但Key 進前端是 Bridge 明確不做的事；維持現狀 |
 | 可用性 | 多供應商備援 | 取決於 owner 的電腦在線與訂閱登入 | 結構性差異，`models` 備援只能在同一台電腦的兩個來源間切換 |
-| 容量 | 依帳號額度 | 每裝置 64 併發、每 key RPM、訂閱額度 | 結構性差異 |
+| 容量 | 依帳號額度 | 每裝置 64 併發、每 Key RPM、訂閱額度 | 結構性差異 |
 | 計費 | 實際扣款 | `usage.cost` 是牌價等值，不是實際扣款 | 結構性差異，已如實標示 |
 | 模型範圍 | 數百個模型、`:free`／`:nitro`／`:floor`／`:exacto` 等變體 | 只有訂閱可用的 Claude 與 Codex 模型 | `:online`、`:thinking` 可映射到 web 外掛與 reasoning；其餘變體只有一個 endpoint，去掉後綴並依 2.4 回報 |
 | Auto Router | 依提示挑模型 | `auto`／`openrouter/auto` 是預設模型的別名 | 維持現狀；R-06 明確不做自動挑選 |
@@ -233,7 +233,7 @@ OpenRouter 的 server tools 沒有一個在呼叫者的電腦上執行：shell �
 - `strict` 政策下並非完全沿用舊行為：`provider` 的 order 等偏好、`plugins` 的 response-healing、`cache_control`、`name`、`trace`、`stream_options`、Claude 多輪歷史這些已有等價結果的項目，不論政策都接受；只有 2.3 的例外與尚待 spike 的欄位仍回 400。
 - `GET /models` 的 `context_length` 一律 null。
 
-**價格回傳對齊（core 0.9.22，D-55）**：0.9.20 的 GET 端點與 OpenRouter 有五處價格差異（科學記號價格字串、列表少了分段價、列表只讀快取不刷新、key 用量只算保留期且無日／週／月分項、generation 缺必填欄位），另有計費分段門檻用「大於或等於」並重新排序。已全部改照 OpenRouter：列表回公開目錄原樣價目並會刷新、計費照 OpenRouter 條件與順序（含時段條件）、key 用量終身累計並有日／週／月分項、四個端點補齊 OpenAPI 必填欄位。回歸測試在 `desktop_bridge/tests/test_pricing_parity.py`。仍不同之處：generation 明細依 `retention_days` 刪除後 404；Bridge 沒有的資料（上游成本、BYOK、預算、媒體與搜尋計數、uptime）回 null 或 0。
+**價格回傳對齊（core 0.9.22，D-55）**：0.9.20 的 GET 端點與 OpenRouter 有五處價格差異（科學記號價格字串、列表少了分段價、列表只讀快取不刷新、Key 用量只算保留期且無日／週／月分項、generation 缺必填欄位），另有計費分段門檻用「大於或等於」並重新排序。已全部改照 OpenRouter：列表回公開目錄原樣價目並會刷新、計費照 OpenRouter 條件與順序（含時段條件）、Key 用量終身累計並有日／週／月分項、四個端點補齊 OpenAPI 必填欄位。回歸測試在 `desktop_bridge/tests/test_pricing_parity.py`。仍不同之處：generation 明細依 `retention_days` 刪除後 404；Bridge 沒有的資料（上游成本、BYOK、預算、媒體與搜尋計數、uptime）回 null 或 0。
 - 新 GET 路徑與 `X-Generation-Id`、`X-Bridge-Ignored-Parameters` 經公開 HTTPS 轉送，需要擁有者把自己的 Worker 更新到 0.9.7-relay；本機 API 不受影響。
 
 ### 階段 2：spike 確認後的原生映射
@@ -248,7 +248,7 @@ OpenRouter 的 server tools 沒有一個在呼叫者的電腦上執行：shell �
 
 1. PDF：`file` content part 與 `file-parser`。
 2. 遠端圖片 URL（Worker 邊緣下載）。
-3. 網路搜尋：`plugins:[{id:"web"}]`、`:online`、`openrouter:web_search`，`annotations` 引用，key 層級停用開關。
+3. 網路搜尋：`plugins:[{id:"web"}]`、`:online`、`openrouter:web_search`，`annotations` 引用，Key 層級停用開關。
 4. `openrouter:web_fetch`（Worker 抓取）、`openrouter:datetime`。
 5. 非 object 根 schema 與本地 `$ref`。
 6. Codex 原生工具呼叫的評估：與現行提案 adapter 比較正確率與用量，再決定是否切換。

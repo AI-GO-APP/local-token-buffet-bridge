@@ -114,9 +114,9 @@ def run(directory, claude, pause=True):
     out = open("CONOUT$", "w")
     def say(text):
         out.write(text); out.flush()
-    say("Local Token Buffet Bridge：Claude 長效 token\n"
+    say("Local Token Buffet Bridge：Claude Token\n"
         "接下來會執行官方的 claude setup-token。請在瀏覽器用 Claude 訂閱帳號完成授權；\n"
-        "完成後 Bridge 會自動保存 token（加密），不需要複製貼上，也不會改動你本機 Claude Code 的登入。\n\n")
+        "完成後 Bridge 會自動保存 Token（加密），不需要複製貼上，也不會改動你本機 Claude Code 的登入。\n\n")
     try:
         with open("CONIN$", "r") as stdin:
             code = subprocess.run([claude, "setup-token"], env=environment(), stdin=stdin, stdout=out, stderr=out).returncode
@@ -135,11 +135,11 @@ def run(directory, claude, pause=True):
             token = None
         else:
             os.system("cls")
-            say("Claude 長效 token 已自動保存到 Bridge（加密保存於本機），所有 KEY 共用。\n"
+            say("Claude Token 已自動保存到 Bridge（加密保存於本機），所有 Key 共用。\n"
                 "回到 Bridge 管理台即可看到 Claude 已就緒。這個視窗可以關閉。\n")
     if not token:
-        say("\n沒有自動擷取到 token" + ("" if code == 0 else "（claude setup-token 未完成或找不到 Claude Code）") + "。\n"
-            "若上方有 sk-ant-oat 開頭的 token，請複製後貼到 Bridge 管理台「Claude Code → 設定」。\n")
+        say("\n沒有自動擷取到 Token" + ("" if code == 0 else "（claude setup-token 未完成或找不到 Claude Code）") + "。\n"
+            "若上方有 sk-ant-oat 開頭的 Token，請複製後貼到 Bridge 管理台「Claude Code → 設定」。\n")
     if pause:
         say("\n按 Enter 關閉視窗…")
         try:

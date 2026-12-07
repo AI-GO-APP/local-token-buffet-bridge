@@ -1,4 +1,4 @@
-"""模擬 OpenRouter 的 chat/completions(端到端測試用,不連網、不需要金鑰)。
+"""模擬 OpenRouter 的 chat/completions(端到端測試用,不連網、不需要 API key)。
 
     uvicorn tools.mock_openrouter:app --port 8791
     Bridge 端設 OPENROUTER_BASE_URL=http://127.0.0.1:8791 與任意 OPENROUTER_API_KEY

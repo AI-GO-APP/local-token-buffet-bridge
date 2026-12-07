@@ -158,7 +158,7 @@ class Store:
         with self.lock:
             row = self.db.execute("select * from api_keys where id=? and revoked_ts is null", (kid,)).fetchone()
             if row is None:
-                raise ValueError("這把 key 已撤銷或不存在。")
+                raise ValueError("這把 Key 已撤銷或不存在。")
             # One transaction: a failure never leaves the old key revoked alone.
             token = "sk-br-" + secrets.token_hex(4) + "-" + secrets.token_urlsafe(32)
             new_id = uuid.uuid4().hex

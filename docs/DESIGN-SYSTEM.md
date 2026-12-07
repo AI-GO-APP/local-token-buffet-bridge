@@ -47,9 +47,9 @@
 
 | 頁面 | 結構與必要狀態 |
 |---|---|
-| 總覽 | 簡潔標題＋接入操作、四個統計、入口／訂閱卡、最近請求、暫停／恢復。KEY數、CLI登入與Worker在線分開，不把登入等同訂閱可用性。 |
-| 串接指南 | endpoint→模型→明確需額度的測試→範例；測試 KEY 不保存並清空，不能自動執行測試。 |
-| API金鑰 | 提示只顯示一次、服務表、建立／輪替／撤銷 modal；新建兩來源預選，輪替不擴權。完整 KEY 只在一次性 modal，關閉清空 DOM。 |
+| 總覽 | 簡潔標題＋接入操作、四個統計、入口／訂閱卡、最近請求、暫停／恢復。Key 數、CLI登入與Worker在線分開，不把登入等同訂閱可用性。 |
+| 串接指南 | endpoint→模型→明確需額度的測試→範例；測試 Key 不保存並清空，不能自動執行測試。 |
+| Key | 提示只顯示一次、服務表、建立／輪替／撤銷 modal；新建兩來源預選，輪替不擴權。完整 Key 只在一次性 modal，關閉清空 DOM。 |
 | 請求紀錄 | 狀態／來源篩選、CSV、清除確認、metadata表。含 token、牌價估值USD，不顯示原始內容；未知 cost 顯示破折號。 |
 | 模型管理 | 可編輯映射列；id／provider／native與刪除；說明保存預設模型的實際規則，不誤稱第一列永遠預設。 |
 | 連線與設定 | 設定敘述／欄位兩欄卡；窄版單欄。Windows update 卡採相同結構，清楚分 Windows 安裝版本與共用核心版本。 |
@@ -66,9 +66,9 @@ Mac `web/macos.js`／`macos-onboarding.js` 使用同一六頁 tokens 與 dialog 
 
 `web/platform.js` 提供 browser copy／Blob CSV。Windows build 後附加 `packaging/windows/platform.js`，將兩個操作改為明確 pywebview API；`console_extension.js` 注入Windows更新卡；共用頁面不 import pythonnet／Windows SDK。無 WebView2 時開預設瀏覽器，關閉 view 不停止服務。
 
-更改 CSS token 同時改本表；新增頁面／modal更新本檔與 ACCEPTANCE。驗收至少含淺／深色、桌面／窄版、長模型字串、空／有資料、建立KEY表單／危險確認、Windows附加卡。不可只用首頁截圖聲稱整個前端通過。Mac 需獨立重驗，不因共用CSS就宣稱已驗收。
+更改 CSS token 同時改本表；新增頁面／modal更新本檔與 ACCEPTANCE。驗收至少含淺／深色、桌面／窄版、長模型字串、空／有資料、建立 Key 表單／危險確認、Windows附加卡。不可只用首頁截圖聲稱整個前端通過。Mac 需獨立重驗，不因共用CSS就宣稱已驗收。
 
-0.8.0 候選 `packaging/windows/onboarding.js` 是 Windows 專用五步安裝 dialog：沿用既有 tokens／按鈕／表單／深淺色，最大寬 960px、最大高 92dvh、內容捲動。首次未完成時不能按 Esc／× 誤關，但可明確按暫存進度進主畫面調整模型／CLI；完成旗標不變，設定卡顯示尚未完成，下次啟動繼續。也可關閉整個管理視窗；完成後日常不彈出。不得預勾電源風險同意／帳戶部署授權，不以 busy 卡住背景管理；KEY 只留密碼輸入框 RAM，關閉清空。電源 UAC、OAuth、訂閱額度測試皆需明確按鈕，狀態有失敗及未驗說明。五步、權限取消、淺深色及窄版需另驗，見 [ONBOARDING](ONBOARDING.md)。
+0.8.0 候選 `packaging/windows/onboarding.js` 是 Windows 專用五步安裝 dialog：沿用既有 tokens／按鈕／表單／深淺色，最大寬 960px、最大高 92dvh、內容捲動。首次未完成時不能按 Esc／× 誤關，但可明確按暫存進度進主畫面調整模型／CLI；完成旗標不變，設定卡顯示尚未完成，下次啟動繼續。也可關閉整個管理視窗；完成後日常不彈出。不得預勾電源風險同意／帳戶部署授權，不以 busy 卡住背景管理；Key 只留密碼輸入框 RAM，關閉清空。電源 UAC、OAuth、訂閱額度測試皆需明確按鈕，狀態有失敗及未驗說明。五步、權限取消、淺深色及窄版需另驗，見 [ONBOARDING](ONBOARDING.md)。
 
 Mac 安裝與更新卡顯示來源版本／commit、精靈狀態與排空更新；發布後文字明確引導 GitHub Release source ZIP 與手動來源更新，不再顯示「沒有公開安裝包」。不把來源更新按鈕說成自動下載或 Windows 簽章更新。
 

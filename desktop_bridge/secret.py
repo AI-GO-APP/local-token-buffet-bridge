@@ -34,7 +34,7 @@ def credential_path(directory,pending=False):
 
 def save(directory,value,*,pending=False):
     if not isinstance(value,str) or not 32<=len(value)<=256:
-        raise ValueError("裝置配對 key 長度需介於 32–256 字。")
+        raise ValueError("Device Secret 長度需介於 32–256 字。")
     if uses_keychain():
         from .keychain import Keychain,account
         Keychain().put(account(directory,pending),value)

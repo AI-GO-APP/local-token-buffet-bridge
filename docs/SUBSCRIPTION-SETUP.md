@@ -1,6 +1,6 @@
 # 自備 AI 方案：買完或兌換後如何接上 Bridge
 
-這份指南給剛購買或兌換 Claude／ChatGPT 方案的安裝者：確認方案可用、安裝官方 CLI、用**訂閱帳號**登入，最後讓 Bridge 認到。Bridge 只呼叫你自己電腦上已登入的官方 CLI，不保存、不經手你的密碼或 OAuth token。完成後再依 [Windows 首次設定](ONBOARDING.md) 或 [Mac 五步設定](MACOS-SETUP.md) 繼續 Cloudflare、KEY 與 HTTPS 測試。
+這份指南給剛購買或兌換 Claude／ChatGPT 方案的安裝者：確認方案可用、安裝官方 CLI、用**訂閱帳號**登入，最後讓 Bridge 認到。Bridge 只呼叫你自己電腦上已登入的官方 CLI，不保存、不經手你的密碼或 OAuth token。完成後再依 [Windows 首次設定](ONBOARDING.md) 或 [Mac 五步設定](MACOS-SETUP.md) 繼續 Cloudflare、Key 與 HTTPS 測試。
 
 指令與方案以官方文件為準：[Claude Code 安裝](https://code.claude.com/docs/en/setup)、[Codex 驗證](https://developers.openai.com/codex/auth/)、[Codex CLI](https://github.com/openai/codex)。本頁內容於 2026-10-24 對照官方文件整理。
 
@@ -97,21 +97,21 @@ codex login status
    - 確認終端機的 `auth status`／`login status` 符合上表。
    - Mac：Claude 的登入存在使用者的登入 Keychain。請使用 0.9.4-mac.1 以上版本（保留 `USER` 環境，讓背景服務可讀取 Keychain 登入）。
    - 在進階區指定 CLI 完整路徑（`which claude`／`which codex`，Windows 用 `where.exe`）。
-3. 接著完成 Cloudflare、KEY 與 HTTPS 測試：Windows 見 [ONBOARDING](ONBOARDING.md)，Mac 見 [MACOS-SETUP](MACOS-SETUP.md)。
+3. 接著完成 Cloudflare、Key 與 HTTPS 測試：Windows 見 [ONBOARDING](ONBOARDING.md)，Mac 見 [MACOS-SETUP](MACOS-SETUP.md)。
 
-登入、登出或切換方案不會改變此裝置的 URL、device ID 或 client KEY，不需要重新部署 Worker。
+登入、登出或切換方案不會改變此裝置的 URL、device ID 或 Key，不需要重新部署 Worker。
 
-依 R-32／D-54，Bridge 推論不使用上面你在自己終端機的登入，而是每把 client KEY 用自己的隔離目錄：
+依 R-32／D-54，Bridge 推論不使用上面你在自己終端機的登入，而是每把 Key 用自己的隔離目錄：
 
-- Claude：在終端機執行 `claude setup-token`，把產生的長效 token 貼到管理台「Claude」的「設定」（或精靈的 Claude 步驟）。所有 KEY 共用這一組 token；token 以 DPAPI／Keychain 保存，不要貼進聊天或 repo。
-- Codex（D-56）：在管理台「Codex」的「設定」按「開啟登入」，於開啟的終端機用 ChatGPT 訂閱登入；或貼上 ChatGPT 個人存取 token（`at-` 開頭）。這是裝置帳號，所有 KEY 共用、只登入一次，與你終端機的 `codex login` 無關。0.9.21 已在某把 KEY 登入過的，升級後自動沿用為裝置帳號。
+- Claude：在終端機執行 `claude setup-token`，把產生的 Token 貼到管理台「Claude」的「設定」（或精靈的 Claude 步驟）。所有 Key 共用這一組 token；token 以 DPAPI／Keychain 保存，不要貼進聊天或 repo。
+- Codex（D-56）：在管理台「Codex」的「設定」按「開啟登入」，於開啟的終端機用 ChatGPT 訂閱登入；或貼上 ChatGPT 個人存取 Token（`at-` 開頭）。這是裝置帳號，所有 Key 共用、只登入一次，與你終端機的 `codex login` 無關。0.9.21 已在某把 Key 登入過的，升級後自動沿用為裝置帳號。
 
 你自己終端機的 Claude／Codex 登入、設定與記憶不受影響，也不會被 Bridge 讀取。
 
 ## 6. 換帳號、換方案或續約
 
 1. 管理台暫停接單，等待進行中的工作完成（`byo_setup.py pause`、`wait-idle`）。
-2. Bridge 用的帳號：Claude 重新執行 `claude setup-token` 並貼上新 token；Codex 在管理台「Codex」設定按「登出這個帳號」後「開啟登入」，或換貼 token。KEY、URL、裝置都不變。你自己終端機的 `claude`／`codex` 登入另外處理，與 Bridge 無關。
+2. Bridge 用的帳號：Claude 重新執行 `claude setup-token` 並貼上新 token；Codex 在管理台「Codex」設定按「登出這個帳號」後「開啟登入」，或換貼 token。Key、URL、裝置都不變。你自己終端機的 `claude`／`codex` 登入另外處理，與 Bridge 無關。
 3. 用第 4 節確認，再恢復接單（`resume`）。
 
 完整流程與資料保留見 [裝置及帳號生命週期](DEVICE-IDENTITY.md)。只是續約或升級同一帳號的方案，不需要重新登入。
@@ -151,5 +151,5 @@ codex login status
 
 ```text
 我要把 Bridge 使用的［Claude／Codex］換成另一個帳號。請依 docs/SUBSCRIPTION-SETUP.md 第 6 節與 docs/DEVICE-IDENTITY.md：
-先暫停 Bridge 接單並等待進行中的工作完成，再告訴我要執行的登入指令，由我本人完成瀏覽器授權；我完成後檢查登入狀態，確認無誤再恢復接單。不要重新部署 Worker、不要更換 URL 或輪替 client KEY。
+先暫停 Bridge 接單並等待進行中的工作完成，再告訴我要執行的登入指令，由我本人完成瀏覽器授權；我完成後檢查登入狀態，確認無誤再恢復接單。不要重新部署 Worker、不要更換 URL 或輪替 Key。
 ```

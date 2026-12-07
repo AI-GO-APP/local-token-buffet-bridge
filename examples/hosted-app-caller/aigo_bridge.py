@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from typing import Iterator
 
 __all__ = ["BridgeClient", "BridgeError", "Reply", "Pending", "StreamEvent"]
-VERSION = "0.9.27"
+VERSION = "0.9.28"
 
 
 class BridgeError(Exception):
@@ -77,9 +77,9 @@ class StreamEvent:
 
 class BridgeClient:
     def __init__(self, base_url: str, key: str, *, source: str | None = None, timeout: float = 300.0):
-        """key = Bridge 發給這個 app 的 source 金鑰(Bridge 端 BRIDGE_KEY__<SOURCE> 的值)。
+        """key = Bridge 發給這個 app 的 source Key(Bridge 端 BRIDGE_KEY__<SOURCE> 的值)。
 
-        給了 source(例 "SALES_APP")就改用 HMAC 簽章,金鑰本身不會出現在請求裡。
+        給了 source(例 "SALES_APP")就改用 HMAC 簽章,Key 本身不會出現在請求裡。
         timeout 是單次讀取的秒數;Bridge 同步最多等 280 秒,預設 300 秒剛好罩住。
         """
         self.base = base_url.rstrip("/")

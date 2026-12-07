@@ -2,7 +2,7 @@
 
 日期：2026-10-23。狀態：設計基線；本機實作與使用方式見 [相容指南](JEV-COMPATIBILITY.md)，Luna 本機真實模型驗證已完成，公開部署與其他模型另行驗收。
 
-目標是讓既有 OpenRouter Jev 呼叫端更換 endpoint、Bridge key 與 model 後，保留原有 `state`、`questions`、`provider.data_collection`，繼續讀取相同結構的 `answers`。Bridge 負責轉換模型輸入與輸出，呼叫端無須自行重寫成 chat body。
+目標是讓既有 OpenRouter Jev 呼叫端更換 endpoint、Bridge Key 與 model 後，保留原有 `state`、`questions`、`provider.data_collection`，繼續讀取相同結構的 `answers`。Bridge 負責轉換模型輸入與輸出，呼叫端無須自行重寫成 chat body。
 
 技術上可行。TypeSafe 官方也提供一般 LLM 實作 System One 介面的 adapter。可承諾的是已驗證範圍內的 HTTP 與資料結構相容；一般 LLM 的答案、機率校準、延遲及成本不會因此等同 Jev。既有以機率控制行為的應用，必須重新驗證門檻。[官方 adapter](https://github.com/typesafe-ai/system-one-adapter-python)
 
@@ -13,7 +13,7 @@
 - 原工作目錄仍有未提交內容，未納入這份功能變更。工作樹採用建立工具取得的 main，沒有把原目錄較舊的程式覆蓋進來。
 - 制定計畫時僅新增規格；後續 0.7.0 已完成本機實作，並依追加授權覆蓋本機實驗安裝，結果見相容指南的驗證紀錄。未部署 Worker。
 
-設計基線中的 `desktop_bridge/service.py` 已有依 key provider scope 篩選的 `/api/v1/models` 與 `/v1/models`，但來源是設定表，不是即時模型權限驗證。`providers.py` 的登入檢查也不能證明每個模型都能呼叫。
+設計基線中的 `desktop_bridge/service.py` 已有依 Key provider scope 篩選的 `/api/v1/models` 與 `/v1/models`，但來源是設定表，不是即時模型權限驗證。`providers.py` 的登入檢查也不能證明每個模型都能呼叫。
 
 設計基線中的 `contract.py` 只接受 chat body；`state`、`questions` 會被拒絕。Cloudflare Worker 與本機 relay 都有路徑白名單，單改 Worker 不足以加入 Decisions。現有 `pricing.py` 已依 native model 對應牌價，`service.py` 已保留結構驗證失敗前取得的實際用量，可延伸使用。
 
@@ -23,11 +23,11 @@ OpenRouter 官方 Jev 介面是 `POST /api/alpha/decisions`，不是 chat comple
 
 第一版實作相同路徑。`/v1/systemone` 與 `/api/v1/systemone` 是後續可選的 TypeSafe SDK 相容路徑，需各自完成 SDK 驗收後才宣告支援。
 
-例如裝置已驗證 Haiku 可用時，範例僅把完整 URL 換為 `https://<自己的-worker>/api/alpha/decisions`、Authorization 換成 Bridge key、body 的 model 換成 `anthropic/claude-haiku-4.5`。`state`、三個 questions 與 provider 保留；呼叫端繼續讀 `answers.needs_response.noul`、`answers.disposition.choice`、`answers.tension.score`。這裡將需求中的「回傳 request 也保留」解讀為回應結構保留，不新增原始 request 回顯。
+例如裝置已驗證 Haiku 可用時，範例僅把完整 URL 換為 `https://<自己的-worker>/api/alpha/decisions`、Authorization 換成 Bridge Key、body 的 model 換成 `anthropic/claude-haiku-4.5`。`state`、三個 questions 與 provider 保留；呼叫端繼續讀 `answers.needs_response.noul`、`answers.disposition.choice`、`answers.tension.score`。這裡將需求中的「回傳 request 也保留」解讀為回應結構保留，不新增原始 request 回顯。
 
 | 項目 | 提案行為 |
 |---|---|
-| 認證 | 使用此 Worker 原有的 Bridge Bearer key，沿用 provider scope 與撤銷機制 |
+| 認證 | 使用此 Worker 原有的 Bridge Bearer Key，沿用 provider scope 與撤銷機制 |
 | `model` | 指定實際要執行的已登錄模型；不偷偷換成另一個小模型 |
 | `state` | 保留 string、object、array 的原始 JSON 語意及 Unicode |
 | `questions` | 保留題目 ID、順序、criteria 的描述與排列，不要求改成 messages |
@@ -42,7 +42,7 @@ OpenRouter 官方 Jev 介面是 `POST /api/alpha/decisions`，不是 chat comple
 
 ## 即時模型查詢
 
-`GET /api/v1/models` 與 `/v1/models` 保持既有列表形狀。來源改為本機模型登錄、CLI 能力及登入狀態的交集，再套用呼叫 key 的 scope。公開 OpenRouter 模型目錄僅用來取得牌價，不可當成此裝置訂閱的可用清單。
+`GET /api/v1/models` 與 `/v1/models` 保持既有列表形狀。來源改為本機模型登錄、CLI 能力及登入狀態的交集，再套用呼叫 Key 的 scope。公開 OpenRouter 模型目錄僅用來取得牌價，不可當成此裝置訂閱的可用清單。
 
 另外提供 `GET /bridge/v1/model-capabilities`，回傳同一 caller 可見模型的 Decisions 支援狀態、native model 對應、證據來源、`checked_at`、有效期限及 `verified`、`unverified`、`unavailable`。保留標準 models 列表的舊客戶端相容性；詳細狀態放擴充端點。
 
@@ -52,7 +52,7 @@ OpenRouter 官方 Jev 介面是 `POST /api/alpha/decisions`，不是 chat comple
 
 - 查詢不隱藏執行付費或消耗訂閱的推論。需要真實驗證時，另提供明確的 `POST /bridge/v1/models/probe`，只接受 caller 已授權模型及固定合成測試。
 - 提供 `POST /bridge/v1/models/refresh` 更新無推論的能力資料。現有 Worker 沒有轉送 query string，第一版不用 `?refresh=1`，避免公開端與本機行為不一致。
-- 能力快取建議初始 30 秒，按裝置、登入世代、CLI 版本與模型設定版本隔離；每次回傳仍重新套用 key scope。撤銷 key、切換登入、變更模型設定後失效。
+- 能力快取建議初始 30 秒，按裝置、登入世代、CLI 版本與模型設定版本隔離；每次回傳仍重新套用 Key scope。撤銷 Key、切換登入、變更模型設定後失效。
 - 明確標示證據種類：登入成功不等於模型成功；429 是當下容量問題，不等於永久沒有模型權限。不得把不同帳號先前成功的證據繼續當成新帳號的成功。
 - 裝置離線延續 503；不以沒有時效標記的 Worker 快取冒充即時能力。
 
@@ -73,7 +73,7 @@ flowchart LR
     W --> C
 ```
 
-Worker 維持認證前置檢查、路徑白名單、期限與轉送；本機 Bridge 執行模型列舉、schema 編譯、推論、答案映射及成本核對。這樣可共用既有 CLI 隔離、key、佇列、取消與收據，不增加雲端模型憑證或第二條永久通道。
+Worker 維持認證前置檢查、路徑白名單、期限與轉送；本機 Bridge 執行模型列舉、schema 編譯、推論、答案映射及成本核對。這樣可共用既有 CLI 隔離、Key、佇列、取消與收據，不增加雲端模型憑證或第二條永久通道。
 
 推薦使用當下經此裝置驗證、具結構輸出能力的小模型，例如可用的 Luna 或 Haiku。推薦名稱不是硬編碼的新權限：需先確認 native ID、CLI 訂閱權限、schema 能力及牌價映射。明確指定其他可用模型時就執行該模型；不可因它比較昂貴而私自改用 Haiku，反過來也不可偷偷升級。
 
@@ -125,22 +125,22 @@ Jev 的多題語意要求每題獨立判斷；一次把所有題目塞進 LLM，
 
 | 階段 | 主要變更 | 完成條件 |
 |---|---|---|
-| 1 協定及模型發現 | 凍結官方 request/response fixtures；新增 `model_catalog.py`；實測 CLI 列舉方式；擴充 models 與能力端點 | 不同 scope 的 key 只見自己的模型；登入切換與過期證據不誤報；無隱藏推論 |
+| 1 協定及模型發現 | 凍結官方 request/response fixtures；新增 `model_catalog.py`；實測 CLI 列舉方式；擴充 models 與能力端點 | 不同 scope 的 Key 只見自己的模型；登入切換與過期證據不誤報；無隱藏推論 |
 | 2 Decisions 核心 | 新增 `decision_contract.py`、`decisions.py`；schema 編譯、答案映射、獨立題目執行及公式測試 | 三題範例與邊界 fixtures 通過；格式錯誤明確失敗；chat 行為維持 |
 | 3 執行與成本整合 | `service.py` 加入 protocol 與 response serializer；擴充用量聚合、收據與取消；`store.py` metadata 遷移 | 實際模型、tokens、成本、收據吻合；部分失敗不歸零；重複請求不重跑 |
 | 4 Relay 及使用端驗收 | 同步 `cloudflare/src/worker.js`、`desktop_bridge/relay.py` 的白名單；更新 handoff、Web Console、文件與版本 | 真實 HTTP client 僅換 URL/key/model，body 其餘欄位及答案解析程式維持 |
 
-API path 須在 Worker、本機 Relay、service 三層一致。共用 protocol 的驗證及 serializer，不複製一整套 Runtime 或 CLI runner；維持既有一個執行工作、有限佇列及每把 key 限流，避免把一份多題請求轉成無上限並行。
+API path 須在 Worker、本機 Relay、service 三層一致。共用 protocol 的驗證及 serializer，不複製一整套 Runtime 或 CLI runner；維持既有一個執行工作、有限佇列及每把 Key 限流，避免把一份多題請求轉成無上限並行。
 
 整體工作量中等，主要不確定性在 CLI 模型列舉、每題獨立執行的延遲，以及既有 Jev 門檻能否維持業務品質。先完成階段 1 的能力 spike 與三題往返量測，再估發布時間；不在量測前承諾小模型必然更快或更便宜。
 
 驗收應包含：
 
-- 移植前後只變更 endpoint、key、model；比較輸入 JSON，並用同一份客戶端答案解析程式讀取 response。不能要求新增 messages 或 response_format。
+- 移植前後只變更 endpoint、Key、model；比較輸入 JSON，並用同一份客戶端答案解析程式讀取 response。不能要求新增 messages 或 response_format。
 - OpenRouter 官方 fixtures、三題範例、JSON state、結構化 criteria、中文、特殊 option 名稱、score 邊界、同機率、分布總和、惡意指令及缺題輸出。
-- 無效與已撤銷 key、scope 越權、登入失效、模型不存在、模型自動降級、額度不足、牌價過期、排隊、取消、裝置離線及 relay 重啟。
+- 無效與已撤銷 Key、scope 越權、登入失效、模型不存在、模型自動降級、額度不足、牌價過期、排隊、取消、裝置離線及 relay 重啟。
 - 多題總量與分項用量核對；部分失敗仍有收據；408 或傳輸中斷不自動重送已受理的推論；已 dispatch 的請求不因更新重播。
-- Windows 隔離測試 profile，使用合成內容。新建測試 key 結束撤銷，既有使用中 key 不輪替。沿用原 Worker/裝置設定；macOS 不列為已驗收。
+- Windows 隔離測試 profile，使用合成內容。新建測試 Key 結束撤銷，既有使用中 Key 不輪替。沿用原 Worker/裝置設定；macOS 不列為已驗收。
 - 品質另用人工標記的判斷集比較 false positive、false negative、choice 準確度、score 誤差、Brier score 或校準曲線，以及 p50/p95 延遲和每請求成本。尚未量測前不承諾與 Jev 相同數字；是否達標須依使用端的錯誤容忍度預先設定。
 
 必要回歸指令：

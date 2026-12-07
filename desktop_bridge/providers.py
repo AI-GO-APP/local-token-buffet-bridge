@@ -68,9 +68,9 @@ def codex_personal_instructions(key_profile):
 
 def _require_isolation(key_profile):
     if key_profile is None:
-        raise BridgeError(503,"profile_isolation","找不到這把 key 的隔離設定目錄，未執行推論。")
+        raise BridgeError(503,"profile_isolation","找不到這把 Key 的隔離設定目錄，未執行推論。")
     if codex_personal_instructions(key_profile):
-        raise BridgeError(503,"session_isolation","這把 key 的 Codex 設定目錄出現指令檔，已停止執行。")
+        raise BridgeError(503,"session_isolation","這把 Key 的 Codex 設定目錄出現指令檔，已停止執行。")
 
 
 _CODEX_PACKAGES=r'Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages'
@@ -131,7 +131,7 @@ def status(provider,settings,timeout=20,*,cancel=None,cwd=None,key_profile=None)
         if budget:=current():timeout=min(timeout,budget.remaining())
         env=environment(key_profile,provider,settings)
         if key_profile is not None and provider=="claude" and "CLAUDE_CODE_OAUTH_TOKEN" not in env:
-            return {"provider":provider,"ready":False,"method":"尚未設定 Claude 長效 token"}
+            return {"provider":provider,"ready":False,"method":"尚未設定 Claude Token"}
         if key_profile is not None and cwd is None: cwd=str(key_profile.home)
         cmd=[executable(provider,settings)]+(["auth","status"] if provider=="claude" else ["login","status"])
         if cancel is None:
@@ -510,7 +510,7 @@ def call_claude(spec,settings,cancel,cwd):
                                key_profile=key_profile)['ready']
     check()
     if not ready:
-        raise BridgeError(503,"provider_authentication","Claude 長效 token 未設定或已失效，請在本機管理介面設定。")
+        raise BridgeError(503,"provider_authentication","Claude Token 未設定或已失效，請在本機管理介面設定。")
     command=[executable("claude",settings),"-p","--model",spec.model["native"],"--no-session-persistence",
              "--restricted","--tools","","--strict-mcp-config","--mcp-config",'{"mcpServers":{}}',
              "--setting-sources","","--output-format","stream-json","--verbose","--max-turns","1"]
@@ -622,7 +622,7 @@ def call_codex(spec,settings,cancel,cwd,*,session=None,profile=None):
         ready=inference_status('codex',settings,cancel,cwd,key_profile=key_profile)['ready']
     check()
     if not ready:
-        raise BridgeError(503,"provider_authentication","裝置的 Codex 帳號尚未登入 ChatGPT 訂閱或設定存取 token，請在本機管理介面完成。")
+        raise BridgeError(503,"provider_authentication","裝置的 Codex 帳號尚未登入 ChatGPT 訂閱或設定 Token，請在本機管理介面完成。")
     from .codex_session import CodexSession
     deadline=time.monotonic()+settings.get("timeout_s")
     if session is None:

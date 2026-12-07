@@ -8,7 +8,7 @@ if (fragment.has("session")) {
 }
 const token = sessionStorage.getItem("bridge-session") || "";
 let state, page = "overview", initialized = false, polling = false, toastTimer, stopped = false, logGeneration = 0;
-const names = {overview:"總覽", integration:"串接指南", keys:"API 金鑰", logs:"請求紀錄", models:"模型管理", settings:"連線與設定"};
+const names = {overview:"總覽", integration:"串接指南", keys:"Key", logs:"請求紀錄", models:"模型管理", settings:"連線與設定"};
 const statuses = {queued:"排隊中", running:"執行中", completed:"已完成", failed:"失敗", rejected:"已拒絕", cancelled:"已取消", interrupted:"已中斷"};
 const date = value => value ? new Date(value * 1000).toLocaleString("zh-TW", {month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}) : "—";
 function toast(text) { $("toast").textContent = text; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 4000); }
@@ -42,7 +42,7 @@ function badge(text, kind = "") { return `<span class="badge ${kind}">${esc(text
 function statusBadge(status) { return badge(statuses[status] || status, status === "completed" ? "" : ["running","queued"].includes(status) ? "warning" : ["failed","rejected"].includes(status) ? "error" : "neutral"); }
 function empty(title, text, action = "") { return `<div class="empty"><span class="empty-icon"><svg><use href="#i-pulse"/></svg></span><h3>${esc(title)}</h3><p>${esc(text)}</p>${action}</div>`; }
 function logTable(rows, full = false) {
-  if (!rows.length) return empty(full ? "沒有符合條件的請求" : "準備好迎接第一個請求", full ? "試著切換篩選條件，或在服務發出請求後回來查看。" : "建立 API 金鑰，將你的服務連接到 Bridge。", full ? "" : '<button class="secondary compact" id="empty-connect">開始接入 →</button>');
+  if (!rows.length) return empty(full ? "沒有符合條件的請求" : "準備好迎接第一個請求", full ? "試著切換篩選條件，或在服務發出請求後回來查看。" : "建立 Key，將你的服務連接到 Bridge。", full ? "" : '<button class="secondary compact" id="empty-connect">開始接入 →</button>');
   return `<table><thead><tr><th>模型 / 來源</th><th>狀態</th><th>耗時</th>${full ? "<th>HTTP</th><th>輸入 / 輸出 tokens</th><th>牌價估值 USD</th><th>錯誤分類</th>" : ""}<th>時間</th></tr></thead><tbody>${rows.map(row => `<tr><td class="model">${esc(row.model || "未指定模型")}</td><td>${statusBadge(row.status)}</td><td>${row.duration_ms == null ? "—" : `${(row.duration_ms / 1000).toFixed(2)} s`}</td>${full ? `<td>${esc(row.http_status ?? "—")}</td><td>${esc(row.prompt_tokens ?? 0)} / ${esc(row.completion_tokens ?? 0)}</td><td class="numeric">${row.cost_usd == null ? "—" : esc(Number(row.cost_usd).toFixed(6))}</td><td>${esc(row.error_code || "—")}</td>` : ""}<td>${date(row.created_ts)}</td></tr>`).join("")}</tbody></table>`;
 }
 const htmlCache = new Map();
@@ -67,10 +67,10 @@ function render() {
     el.className = `badge ${auth?.ready ? "" : checked ? "warning" : "neutral"}`;
     el.textContent = !checked ? "檢查中" : auth.ready ? "已就緒" : "未就緒";
   }
-  if (state.auth.claude && !state.auth.claude.token_set) { $("claude-status").className = "badge warning"; $("claude-status").textContent = "未設定 token"; }
+  if (state.auth.claude && !state.auth.claude.token_set) { $("claude-status").className = "badge warning"; $("claude-status").textContent = "未設定 Token"; }
   const codex = state.auth.codex || {};
   if ("ready" in codex && !codex.token_set && !codex.login_set) { $("codex-status").className = "badge warning"; $("codex-status").textContent = "未設定帳號"; }
-  else if (codex.ready) $("codex-status").textContent = codex.mode === "token" ? "已就緒 · token" : "已就緒 · 登入";
+  else if (codex.ready) $("codex-status").textContent = codex.mode === "token" ? "已就緒 · Token" : "已就緒 · 登入";
   for (const provider of ["claude","codex"]) { const source = $(`${provider}-status`), mirror = $(`settings-${provider}-status`); if (mirror) { mirror.className = source.className; mirror.textContent = source.textContent; } }
   $("refresh-auth").textContent = state.auth_checking ? "檢查中…" : "重新檢查 ↻";
   $("refresh-auth").disabled = state.auth_checking;
@@ -78,7 +78,7 @@ function render() {
   $("runtime-note").textContent = `${state.accepting ? "本機服務接受請求中" : "已暫停接受新請求"} · 連接埠 ${state.local_port}`;
   updateHTML("recent-logs", logTable(state.logs));
   $("key-total").textContent = `${keys.length} 把有效 / 共 ${state.keys.length} 把`;
-  updateHTML("keys-list", state.keys.length ? `<table><thead><tr><th>名稱</th><th>金鑰</th><th>來源</th><th>每分鐘上限</th><th>狀態</th><th>建立時間</th><th>操作</th></tr></thead><tbody>${state.keys.map(k => `<tr><td>${esc(k.label)}</td><td class="model">${esc(k.prefix)}…</td><td>${esc(JSON.parse(k.providers).join(" / "))}</td><td>${k.rpm}</td><td>${badge(k.revoked_ts ? "已撤銷" : "有效", k.revoked_ts ? "neutral" : "")}</td><td>${date(k.created_ts)}</td><td><div class="row-actions">${k.revoked_ts ? "—" : `<button class="text-button" data-key-action="rotate" data-key="${esc(k.id)}">輪替</button><button class="text-button danger" data-key-action="revoke" data-key="${esc(k.id)}">撤銷</button>`}</div></td></tr>`).join("")}</tbody></table>` : empty("尚未建立 API 金鑰", "為你的第一個服務建立專屬金鑰，設定可用來源與請求上限。", '<button class="primary compact" id="empty-create">＋ 建立金鑰</button>'));
+  updateHTML("keys-list", state.keys.length ? `<table><thead><tr><th>名稱</th><th>Key</th><th>來源</th><th>每分鐘上限</th><th>狀態</th><th>建立時間</th><th>操作</th></tr></thead><tbody>${state.keys.map(k => `<tr><td>${esc(k.label)}</td><td class="model">${esc(k.prefix)}…</td><td>${esc(JSON.parse(k.providers).join(" / "))}</td><td>${k.rpm}</td><td>${badge(k.revoked_ts ? "已撤銷" : "有效", k.revoked_ts ? "neutral" : "")}</td><td>${date(k.created_ts)}</td><td><div class="row-actions">${k.revoked_ts ? "—" : `<button class="text-button" data-key-action="rotate" data-key="${esc(k.id)}">輪替</button><button class="text-button danger" data-key-action="revoke" data-key="${esc(k.id)}">撤銷</button>`}</div></td></tr>`).join("")}</tbody></table>` : empty("尚未建立 Key", "為你的第一個服務建立專屬 Key，設定可用來源與請求上限。", '<button class="primary compact" id="empty-create">＋ 建立 Key</button>'));
   $("relay-detail").textContent = state.relay; $("tunnel-detail").textContent = state.tunnel;
   renderIntegration();
   const pool = state.warm_pool || {}, supported = (state.warm_supported_providers || []).includes("codex");
@@ -113,24 +113,24 @@ function confirmation(title, description, label, action) {
   $("confirm-action").addEventListener("click", () => modalRun($("confirm-action"), action));
 }
 async function modalRun(button, action) { button.disabled = true; try { await action(); } catch (error) { if ($("modal-error")) $("modal-error").textContent = error.message; else toast(error.message); } finally { button.disabled = false; } }
-function showToken(value, allowed = ['claude','codex']) {
-  modal("金鑰已建立", '<p class="dialog-note">完整金鑰只顯示這一次。請保存到呼叫服務的 secret 設定，關閉後無法再次查看。</p><input id="new-token" class="secret-input" readonly aria-label="新 API 金鑰"><div class="modal-actions"><button id="copy-token" class="secondary">複製金鑰</button><button id="token-done" class="primary">已保存，關閉</button></div>');
-  $("new-token").value = value; $("copy-token").addEventListener("click", () => copy($("new-token").value)); $("token-done").addEventListener("click", closeModal);
-  const button=document.createElement('button');button.className='secondary';button.textContent='複製給 AI IDE（含金鑰）';
+function showKey(value, allowed = ['claude','codex']) {
+  modal("Key 已建立", '<p class="dialog-note">完整 Key 只顯示這一次。請保存到呼叫服務的 secret 設定，關閉後無法再次查看。</p><input id="new-key" class="secret-input" readonly aria-label="新 Key"><div class="modal-actions"><button id="copy-key" class="secondary">複製 Key</button><button id="key-done" class="primary">已保存，關閉</button></div>');
+  $("new-key").value = value; $("copy-key").addEventListener("click", () => copy($("new-key").value)); $("key-done").addEventListener("click", closeModal);
+  const button=document.createElement('button');button.className='secondary';button.textContent='複製給 AI IDE（含 Key）';
   button.addEventListener('click',()=>run(button,async()=>{
     const model=state.settings.models.find(m=>m.provider==='codex' && allowed.includes(m.provider)) || state.settings.models.find(m=>allowed.includes(m.provider));
-    if (!model) throw new Error('請先設定此金鑰可用的模型。');
+    if (!model) throw new Error('請先設定此 Key 可用的模型。');
     const info=await api('/manage/handoff?model='+encodeURIComponent(model.id));
-    await copy(info.prompt.replace('LLM_BRIDGE_KEY 由擁有者另行提供；放入執行環境的 secret 設定。','LLM_BRIDGE_KEY='+$("new-token").value));
+    await copy(info.prompt.replace('LLM_BRIDGE_KEY 由擁有者另行提供；放入執行環境的 secret 設定。','LLM_BRIDGE_KEY='+$("new-key").value));
   }));
-  $("copy-token").after(button);
+  $("copy-key").after(button);
 }
 function createKey() {
-  modal("建立 API 金鑰", '<form id="key-form" class="modal-form"><p>用服務名稱識別金鑰，例如「內部客服」或「開發環境」。</p><label>服務名稱<input name="label" maxlength="60" required placeholder="輸入服務名稱" autofocus></label><fieldset><legend>允許的模型來源</legend><label class="check-label"><input name="claude" type="checkbox" checked> Claude</label><label class="check-label"><input name="codex" type="checkbox" checked> Codex</label></fieldset><label>每分鐘請求上限<input name="rpm" type="number" min="1" max="600" value="600" required><small>標準容量為全機最多受理 64 筆（含內部排隊），Claude／Codex 共用。</small></label><p id="modal-error" class="inline-error" role="alert"></p><button class="primary" type="submit">建立金鑰</button></form>');
-  $("key-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target; modalRun(f.querySelector("button"), async () => { const selected = ["claude","codex"].filter(p => f.elements[p].checked); if (!selected.length) throw new Error("請至少選取一個模型來源。"); const result = await api("/manage/keys/create", {label:f.elements.label.value, providers:selected, rpm:Number(f.elements.rpm.value)}); showToken(result.token,selected); await refresh(); }); });
+  modal("建立 Key", '<form id="key-form" class="modal-form"><p>用服務名稱識別 Key，例如「內部客服」或「開發環境」。</p><label>服務名稱<input name="label" maxlength="60" required placeholder="輸入服務名稱" autofocus></label><fieldset><legend>允許的模型來源</legend><label class="check-label"><input name="claude" type="checkbox" checked> Claude</label><label class="check-label"><input name="codex" type="checkbox" checked> Codex</label></fieldset><label>每分鐘請求上限<input name="rpm" type="number" min="1" max="600" value="600" required><small>標準容量為全機最多受理 64 筆（含內部排隊），Claude／Codex 共用。</small></label><p id="modal-error" class="inline-error" role="alert"></p><button class="primary" type="submit">建立 Key</button></form>');
+  $("key-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target; modalRun(f.querySelector("button"), async () => { const selected = ["claude","codex"].filter(p => f.elements[p].checked); if (!selected.length) throw new Error("請至少選取一個模型來源。"); const result = await api("/manage/keys/create", {label:f.elements.label.value, providers:selected, rpm:Number(f.elements.rpm.value)}); showKey(result.key,selected); await refresh(); }); });
 }
 function claudeToken() {
-  modal("Claude 長效 token", '<form id="claude-token-form" class="modal-form"><p>按「開啟授權」執行官方 <code>claude setup-token</code>，在瀏覽器用 Claude 訂閱帳號完成授權。Windows 會自動保存 token，不需貼上；macOS 會在終端機顯示 token，請貼到下方。也可自己在終端機執行後貼上。Token 以 Windows DPAPI／macOS Keychain 加密保存；所有金鑰共用這個憑證，但各自有獨立的設定與工作目錄，不會使用或改動你本機 Claude Code 的登入。</p><label>Token<input name="token" type="password" autocomplete="off" spellcheck="false" required></label><p id="modal-error" class="inline-error" role="alert"></p><div class="modal-actions"><button type="button" id="clear-claude-token" class="secondary danger">移除 token</button><button type="button" id="open-claude-setup" class="secondary">開啟授權</button><button type="submit" class="primary">儲存</button></div></form>');
+  modal("Claude Token", '<form id="claude-token-form" class="modal-form"><p>按「開啟授權」執行官方 <code>claude setup-token</code>，在瀏覽器用 Claude 訂閱帳號完成授權。Windows 會自動保存 token，不需貼上；macOS 會在終端機顯示 token，請貼到下方。也可自己在終端機執行後貼上。Token 以 Windows DPAPI／macOS Keychain 加密保存；所有 Key 共用這個憑證，但各自有獨立的設定與工作目錄，不會使用或改動你本機 Claude Code 的登入。</p><label>Token<input name="token" type="password" autocomplete="off" spellcheck="false" required></label><p id="modal-error" class="inline-error" role="alert"></p><div class="modal-actions"><button type="button" id="clear-claude-token" class="secondary danger">移除 token</button><button type="button" id="open-claude-setup" class="secondary">開啟授權</button><button type="submit" class="primary">儲存</button></div></form>');
   $("open-claude-setup").addEventListener("click", e => modalRun(e.currentTarget, async () => { await api("/manage/claude-login", {}); toast("已開啟 claude setup-token，完成授權後會自動保存。"); }));
   $("claude-token-form").addEventListener("submit", e => { e.preventDefault(); modalRun(e.target.querySelector('[type="submit"]'), async () => { await api("/manage/claude-token", {token:e.target.elements.token.value}); closeModal(); toast("Claude token 已保存，正在重新檢查。"); await refresh(); }); });
   $("clear-claude-token").addEventListener("click", e => modalRun(e.currentTarget, async () => { await api("/manage/claude-token", {clear:true}); closeModal(); toast("Claude token 已移除。"); await refresh(); }));
@@ -138,8 +138,8 @@ function claudeToken() {
 $("set-claude-token").addEventListener("click", claudeToken);
 function codexAccount() {
   const codex = state.auth.codex || {};
-  const current = codex.token_set ? "目前使用存取 token。" : codex.login_set ? "目前使用 ChatGPT 登入。" : "尚未設定。";
-  modal("Codex 裝置帳號", `<form id="codex-token-form" class="modal-form"><p>這台 Bridge 的所有金鑰共用一個 Codex 帳號，與你本機 Codex 的登入無關；換帳號後金鑰、網址與裝置都不變，新的請求立即改用新帳號。${esc(current)}</p><p><strong>方式一：登入 ChatGPT。</strong>會開啟一個新的終端機執行官方 <code>codex login</code>，完成後按「重新檢查」。</p><div class="modal-actions"><button type="button" id="codex-login" class="secondary">開啟登入</button><button type="button" id="codex-logout" class="secondary danger"${codex.login_set ? "" : " disabled"}>登出這個帳號</button></div><p><strong>方式二：貼上 ChatGPT 存取 token</strong>（以 <code>at-</code> 開頭）。以 Windows DPAPI／macOS Keychain 加密保存；設定後優先於登入。</p><label>存取 token<input name="token" type="password" autocomplete="off" spellcheck="false" required></label><p id="modal-error" class="inline-error" role="alert"></p><div class="modal-actions"><button type="button" id="clear-codex-token" class="secondary danger"${codex.token_set ? "" : " disabled"}>移除 token</button><button type="submit" class="primary">儲存 token</button></div></form>`);
+  const current = codex.token_set ? "目前使用 Token。" : codex.login_set ? "目前使用 ChatGPT 登入。" : "尚未設定。";
+  modal("Codex 裝置帳號", `<form id="codex-token-form" class="modal-form"><p>這台 Bridge 的所有 Key 共用一個 Codex 帳號，與你本機 Codex 的登入無關；換帳號後 Key、網址與裝置都不變，新的請求立即改用新帳號。${esc(current)}</p><p><strong>方式一：登入 ChatGPT。</strong>會開啟一個新的終端機執行官方 <code>codex login</code>，完成後按「重新檢查」。</p><div class="modal-actions"><button type="button" id="codex-login" class="secondary">開啟登入</button><button type="button" id="codex-logout" class="secondary danger"${codex.login_set ? "" : " disabled"}>登出這個帳號</button></div><p><strong>方式二：貼上 ChatGPT 存取 token</strong>（以 <code>at-</code> 開頭）。以 Windows DPAPI／macOS Keychain 加密保存；設定後優先於登入。</p><label>存取 token<input name="token" type="password" autocomplete="off" spellcheck="false" required></label><p id="modal-error" class="inline-error" role="alert"></p><div class="modal-actions"><button type="button" id="clear-codex-token" class="secondary danger"${codex.token_set ? "" : " disabled"}>移除 token</button><button type="submit" class="primary">儲存 token</button></div></form>`);
   $("codex-login").addEventListener("click", e => modalRun(e.currentTarget, async () => { await api("/manage/codex-login", {}); closeModal(); toast("已開啟 Codex 裝置帳號的登入視窗。完成後按「重新檢查」。"); }));
   $("codex-logout").addEventListener("click", e => modalRun(e.currentTarget, async () => { await api("/manage/codex-logout", {}); closeModal(); toast("Codex 裝置帳號已登出。"); await refresh(); }));
   $("codex-token-form").addEventListener("submit", e => { e.preventDefault(); modalRun(e.target.querySelector('[type="submit"]'), async () => { await api("/manage/codex-token", {token:e.target.elements.token.value}); closeModal(); toast("Codex token 已保存，正在重新檢查。"); await refresh(); }); });
@@ -153,7 +153,7 @@ $("keys-list").addEventListener("click", e => {
   if (e.target.closest("#empty-create")) return createKey();
   const button = e.target.closest("[data-key-action]"); if (!button) return;
   const key = state.keys.find(k => k.id === button.dataset.key), rotate = button.dataset.keyAction === "rotate";
-  confirmation(rotate ? "輪替 API 金鑰" : "撤銷 API 金鑰", `「${key.label}」的舊金鑰將立即失效，排隊與執行中的工作也會取消。${rotate ? "請同步更新呼叫服務的新金鑰。" : "此操作無法復原。"}`, rotate ? "確認輪替" : "確認撤銷", async () => { const result = await api(`/manage/keys/${rotate ? "rotate" : "revoke"}`, {id:key.id}); if (rotate) showToken(result.token,JSON.parse(key.providers)); else { closeModal(); toast("金鑰已撤銷"); } await refresh(); });
+  confirmation(rotate ? "輪替 Key" : "撤銷 Key", `「${key.label}」的舊 Key 將立即失效，排隊與執行中的工作也會取消。${rotate ? "請同步更新呼叫服務的新 Key。" : "此操作無法復原。"}`, rotate ? "確認輪替" : "確認撤銷", async () => { const result = await api(`/manage/keys/${rotate ? "rotate" : "revoke"}`, {id:key.id}); if (rotate) showKey(result.key,JSON.parse(key.providers)); else { closeModal(); toast("Key 已撤銷"); } await refresh(); });
 });
 function guide() { navigate("integration"); }
 function renderIntegration() {
@@ -219,7 +219,7 @@ $("connection-test-form").addEventListener("submit", async e => {
   e.preventDefault();
   if (testingConnection || !state) return;
   let key = $("test-api-key").value.trim();
-  if (!key) return toast("請先輸入 API 金鑰。");
+  if (!key) return toast("請先輸入 Key。");
   const endpoint = state.endpoint;
   const protocol = $("test-protocol").value;
   const models = Object.fromEntries(["claude", "codex"].map(p => [p, $(`test-model-${p}`).value]));
@@ -276,7 +276,7 @@ function renderModels() { $("model-editor").innerHTML = state.settings.models.ma
 $("add-model").addEventListener("click", () => { $("model-editor").insertAdjacentHTML("beforeend", modelRow()); $("model-editor").lastElementChild.querySelector("input").focus(); });
 $("model-editor").addEventListener("click", e => { const button = e.target.closest(".remove-model"); if (button) button.closest(".model-row").remove(); });
 $("save-models").addEventListener("click", e => run(e.currentTarget, async () => { if (!state) throw new Error("請等待管理台連線。"); const models = [...document.querySelectorAll(".model-row")].map(row => Object.fromEntries([...row.querySelectorAll("[data-model]")].map(input => [input.dataset.model, input.value.trim()]))); if (!models.length || models.some(m => !m.id || !m.native)) throw new Error("請至少登錄一個模型，並填妥模型名稱與原生 ID。"); await api("/manage/settings", {...state.settings, startup:state.startup, models}); toast("模型對應已儲存"); await refresh(); }));
-$("pair-relay").addEventListener("click", () => { modal("裝置配對", '<form id="pair-form" class="modal-form"><p>輸入雲端 Worker 的 DEVICE_KEY。配對 key 會以 Windows DPAPI 或 macOS Keychain 保存。</p><label>裝置配對 key<input name="key" type="password" autocomplete="off" required></label><p id="modal-error" class="inline-error" role="alert"></p><button type="submit" class="primary">儲存配對 key</button></form>'); $("pair-form").addEventListener("submit", e => { e.preventDefault(); modalRun(e.target.querySelector("button"), async () => { await api("/manage/pair", {key:e.target.elements.key.value}); closeModal(); toast("配對 key 已保存，請啟用轉接並儲存設定。"); }); }); });
+$("pair-relay").addEventListener("click", () => { modal("裝置配對", '<form id="pair-form" class="modal-form"><p>輸入雲端 Worker 的 DEVICE_KEY。Device Secret 會以 Windows DPAPI 或 macOS Keychain 保存。</p><label>Device Secret<input name="key" type="password" autocomplete="off" required></label><p id="modal-error" class="inline-error" role="alert"></p><button type="submit" class="primary">儲存Device Secret</button></form>'); $("pair-form").addEventListener("submit", e => { e.preventDefault(); modalRun(e.target.querySelector("button"), async () => { await api("/manage/pair", {key:e.target.elements.key.value}); closeModal(); toast("Device Secret 已保存，請啟用轉接並儲存設定。"); }); }); });
 for (const action of ["start","stop"]) $(`${action}-tunnel`).addEventListener("click", e => run(e.currentTarget, async () => { await api(`/manage/tunnel/${action}`, {}); await refresh(); }));
 function shutdown() { confirmation("結束 Bridge", "本機服務將停止，執行中的工作會取消，外部服務也將無法呼叫。若只想關閉管理台，直接關閉視窗或瀏覽器分頁即可。", "結束 Bridge", async () => { await api("/manage/shutdown", {}); stopped = true; closeModal(); $("connection-error").hidden = false; $("connection-error").textContent = "Bridge 正在結束。可關閉此頁；下次請從 Bridge 捷徑啟動。"; $("service-badge").className = "badge neutral"; $("service-badge").textContent = "服務正在停止"; }); }
 $("shutdown").addEventListener("click", shutdown);

@@ -17,7 +17,7 @@
 
 | 檔案 | 作用 |
 |---|---|
-| `actions/bridge_session.py` | 用 source 金鑰換短效 session token(綁 `ctx.user_id`),前端拿去直連 Bridge |
+| `actions/bridge_session.py` | 用 source Key 換短效 session token(綁 `ctx.user_id`),前端拿去直連 Bridge |
 | `actions/bridge_computers.py` | 產生綁定碼、列出與撤銷「我的電腦」 |
 | `actions/bridge_chat.py` | 伺服器端同步呼叫(`X-Bridge-Wait: 20`,超過回工單 id,`op=job` 查) |
 | `actions/bridge_priority.py` | 伺服器端讀/設優先順序(前端也可以直接用 session token 呼叫 Bridge) |
@@ -32,7 +32,7 @@
 
 ## 建立步驟
 
-先完成 [docs/03](../../docs/03-deploy-bridge.md) 部署好 Bridge,並替這個 app 產生一把 source 金鑰
+先完成 [docs/03](../../docs/03-deploy-bridge.md) 部署好 Bridge,並替這個 app 產生一把 source Key
 (例 `BRIDGE_KEY__MY_APP`,Bridge 端要設好)。
 
 1. **建 app**:Builder 用「內部應用(starter-internal)」起手式建一個 Custom App。
@@ -43,7 +43,7 @@
 4. **外部服務**:Builder「外部服務」新增 slug **`llm-bridge`**,base_url = Bridge 網址
    (`https://bridge.example.invalid`),逾時 30000 毫秒,並授權給這個 app。
    slug 若要取別的名字,四支 action 裡區塊的 `"llm-bridge"` 字串都要一起改(發布閘門只認字面字串)。
-5. **secrets**:`BRIDGE_KEY` = 那把 source 金鑰的值;`BRIDGE_PUBLIC_URL` = Bridge 網址。
+5. **secrets**:`BRIDGE_KEY` = 那把 source Key 的值;`BRIDGE_PUBLIC_URL` = Bridge 網址。
 6. **編譯、發布**。剛發布後第一次呼叫 action 可能回 503(冷啟動),稍等再試。
 
 用 API 做 4、5 兩步的端點見 docs/03 §6。

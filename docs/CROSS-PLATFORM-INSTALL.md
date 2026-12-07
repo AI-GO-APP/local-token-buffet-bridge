@@ -18,7 +18,7 @@ Mac `0.9.1-mac.1` 的 WKWebView、五步精靈及來源更新見 [Mac 操作契�
 
 Windows 預設為 `%LOCALAPPDATA%\AIGO LLM Bridge Source`，與既有原生 ZIP 安裝隔離。macOS 預設為 `~/Library/Application Support/AIGO LLM Bridge`。兩者資料都在該安裝目錄的 `data`，詳見 `source-install.json`。
 
-可帶 `--install-root <路徑>`、`--data-dir <路徑>` 選擇安裝與資料位置。Mac 同一台電腦僅允許一個 runtime，不因另選目錄／API port 而允許雙開。更新時以同一 install-root 重跑，沿用資料、UUID、Worker URL 與 key hash；拒絕改指別的 data-dir。舊版本保留。更新前暫停、排空並關閉**此安裝**的 Bridge，更新不會自動停止任何程序。不要把原生 ZIP 安裝目錄交給此 source 安裝器。
+可帶 `--install-root <路徑>`、`--data-dir <路徑>` 選擇安裝與資料位置。Mac 同一台電腦僅允許一個 runtime，不因另選目錄／API port 而允許雙開。更新時以同一 install-root 重跑，沿用資料、UUID、Worker URL 與 Key hash；拒絕改指別的 data-dir。舊版本保留。更新前暫停、排空並關閉**此安裝**的 Bridge，更新不會自動停止任何程序。不要把原生 ZIP 安裝目錄交給此 source 安裝器。
 
 ## macOS CLI 完整範例
 
@@ -39,7 +39,7 @@ printf 'Cloudflare account ID: '; read -r BRIDGE_ACCOUNT
 "$BRIDGE_ROOT/Bridge.command"
 ```
 
-上述指令可用 Bash / zsh。`key-create --handoff` 的一次性輸出含 key；只交給擁有者／受信任的串接端，勿以 `tee` 或重導寫檔、勿放進驗收報告。安裝 agent 應將這份輸出保留在記憶體，交由使用者放入服務端 secret。
+上述指令可用 Bash / zsh。`key-create --handoff` 的一次性輸出含 Key；只交給擁有者／受信任的串接端，勿以 `tee` 或重導寫檔、勿放進驗收報告。安裝 agent 應將這份輸出保留在記憶體，交由使用者放入服務端 secret。
 
 全新 Cloudflare 帳戶若尚無 workers.dev，plan 完成後先在互動終端執行 `wrangler deploy --config "$BRIDGE_DATA/byo-worker/wrangler.json"` 完成選名，再回 helper deploy 配對。此時仍須核對自己的 account ID。不要直接部署 repo 範本。
 
@@ -57,18 +57,18 @@ $account = Read-Host '自己的 Cloudflare account ID'
 & $m.python $setup plan --data-dir $m.data_dir --account-id $account
 & $m.python $setup deploy --data-dir $m.data_dir
 $created = & $m.python $setup key-create --data-dir $m.data_dir --label 'My web service' --handoff | ConvertFrom-Json
-# 一次性含 key 的標準訊息：只複製給受信任的服務端 IDE，不寫入檔案。
+# 一次性含 Key 的標準訊息：只複製給受信任的服務端 IDE，不寫入檔案。
 $created.integration.prompt | Set-Clipboard
 & $m.python $m.launcher
 ```
 
-要取得不含 key 的串接說明：`handoff --data-dir ... --providers codex`。`status` 回報 URL／配對狀態，`key-list` 僅回傳前綴及 ID；不提供舊明文 key 的查回功能。模型由 GET models 決定，需與本機訂閱權限、CLI 模型及 OpenRouter 牌價相符。
+要取得不含 Key 的串接說明：`handoff --data-dir ... --providers codex`。`status` 回報 URL／配對狀態，`key-list` 僅回傳前綴及 ID；不提供舊明文 Key 的查回功能。模型由 GET models 決定，需與本機訂閱權限、CLI 模型及 OpenRouter 牌價相符。
 
 模型與 Jev 使用端另依 [模型查詢與 Decisions](JEV-COMPATIBILITY.md)驗證，交付的 handoff 已包含兩種格式。新路徑需更新 Worker、Relay 與 Bridge；若本次不部署，記錄外部驗收待完成。
 
 最後必須完成 [第三方串接驗收](THIRD-PARTY-INTEGRATION.md)。安裝、Cloudflare 部署與真實訂閱推論各是獨立檢查；登入或 Keychain 不可用時明確回報未完成。
 
-若下一階段要以新Mac取代現有Windows作為Cloud常駐供應端，依[供應裝置交接](AI-EA-CLOUD-BEST-PRACTICE.md#下一階段改用另一台-mac-作常駐供應端)先建獨立profile並驗外部HTTPS、模型／成本、工具與錯誤，再切Cloud registry。保留原Windows URL／key作回退；本段不是Mac實機驗收或Mac release。
+若下一階段要以新Mac取代現有Windows作為Cloud常駐供應端，依[供應裝置交接](AI-EA-CLOUD-BEST-PRACTICE.md#下一階段改用另一台-mac-作常駐供應端)先建獨立profile並驗外部HTTPS、模型／成本、工具與錯誤，再切Cloud registry。保留原Windows URL／Key 作回退；本段不是Mac實機驗收或Mac release。
 
 macOS 儲存與啟動依據：[Apple Keychain](https://developer.apple.com/documentation/security/seckeychainfindgenericpassword(_:_:_:_:_:_:_:_:))、[Apple LaunchAgents](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)。
 
@@ -93,9 +93,9 @@ python3 tools/install.py --install-root "$BRIDGE_ROOT"
 
 更新保留 `source-install.previous.json` 與舊 app 目錄。使用目前安裝的 `mac_service.py rollback` 可先排空、切回上一個 manifest 再啟動，資料目錄不變；回復程式版本不回復／刪除裝置 DB。runtime 為同一 venv，若未來版本改變不相容的依賴，需按舊版 requirements 恢復依賴後再啟動。`source_commit` 記錄安裝來源的 Git commit；從有未提交變更的 checkout 安裝時仍應另核對 Git diff。
 
-LaunchAgent 僅在該使用者登入後供應服務。休眠／關機或登入 Keychain 不可用時不能持續推論；不自動更改全機休眠、安全或登入設定。日常使用以 owner 可讀寫的 data 目錄（0700）、SQLite（0600）保存 metadata；配對 secret 只進 Keychain，無明文 fallback。完整 service KEY 由本機一次性管理視窗交付，不進一般報告。
+LaunchAgent 僅在該使用者登入後供應服務。休眠／關機或登入 Keychain 不可用時不能持續推論；不自動更改全機休眠、安全或登入設定。日常使用以 owner 可讀寫的 data 目錄（0700）、SQLite（0600）保存 metadata；配對 secret 只進 Keychain，無明文 fallback。完整 service Key 由本機一次性管理視窗交付，不進一般報告。
 
-Mac 可用 `"$BRIDGE_PY" "$BRIDGE_APP/tools/mac_key_handoff.py"` 建立 Codex scope 的 Cloud 專用長效 KEY。本機原生一次性視窗可選擇複製 KEY 或完整串接訊息；明文由 stdin 傳給系統視窗，不進 argv、stdout、腳本檔或報告。視窗關閉後不能查回；即使取消視窗也保留該 key 有效，需用 key-list 核對後明確撤銷／輪替，不要重複產生未知用途的 KEY。此工具不替你將 KEY 注入 Cloud secret，也不修改 registry。
+Mac 可用 `"$BRIDGE_PY" "$BRIDGE_APP/tools/mac_key_handoff.py"` 建立 Codex scope 的 Cloud 專用Key。本機原生一次性視窗可選擇複製 Key 或完整串接訊息；明文由 stdin 傳給系統視窗，不進 argv、stdout、腳本檔或報告。視窗關閉後不能查回；即使取消視窗也保留該 Key 有效，需用 key-list 核對後明確撤銷／輪替，不要重複產生未知用途的 Key。此工具不替你將 Key 注入 Cloud secret，也不修改 registry。
 
 ### Mac 同時請求與排隊
 

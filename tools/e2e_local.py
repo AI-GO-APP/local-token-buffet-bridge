@@ -3,7 +3,7 @@
 
 前提:Bridge 跑著、呼叫者本人的 worker 已綁定並在執行(tools 目錄外另開視窗 `python worker/aigo_bridge_worker.py run`)。
 
-  python tools/e2e_local.py --base http://127.0.0.1:8765 --key <source 金鑰> --user <平台使用者 id>
+  python tools/e2e_local.py --base http://127.0.0.1:8765 --key <source Key> --user <平台使用者 id>
 
 檢查項:同步回應、串流(首段延遲)、JSON schema、對話延續、輸出不含帳號 email、別人拿不到你的 worker。
 這支會用 worker 擁有者本人的 Claude Code 跑幾次很短的對話。

@@ -2,7 +2,7 @@
 
 管理台 `public_endpoint` 不增加 SQLite 欄位：`origin`、`local_version`、`worker_version`、`online`、`checked_at`、`stale`、`state`、`routes`、`tests` 僅在 RAM。路由有 `http_status`／state；推論驗證有 model、protocol、success、checked_at、http_status、cost_usd。route evidence 五分鐘失效；改網址或程序重啟清除，推論證據顯示原驗證時間而不代表持續可用。沒有原始答案、Key 或部署憑證。
 
-Windows 0.9.2 的全機 runtime 鎖是 RAM／OS socket reservation，不新增資料表、設定、PID 檔、裝置憑證或共享管理 token。拒啟動在 Store 前完成，不將既有 running request 改成 interrupted；正常接手仍沿用同一 SQLite／DPAPI／URL／KEY。[全機所有權](ARCHITECTURE.md)、[驗收](qa/2026-10-23-windows-machine-runtime.md)。
+Windows 0.9.2 的全機 runtime 鎖是 RAM／OS socket reservation，不新增資料表、設定、PID 檔、裝置憑證或共享 console session。拒啟動在 Store 前完成，不將既有 running request 改成 interrupted；正常接手仍沿用同一 SQLite／DPAPI／URL／Key。[全機所有權](ARCHITECTURE.md)、[驗收](qa/2026-10-23-windows-machine-runtime.md)。
 
 非可分發 LocalProbe 的 release metadata 可含 `probe_machine_port`，僅 `local_probe=true` 時讀取供隔離驗收；正式包不提供換鎖通道，也不把它存為使用者設定。
 
@@ -10,9 +10,9 @@ Windows 0.9.2 的全機 runtime 鎖是 RAM／OS socket reservation，不新增�
 
 ## SQLite
 
-Mac source 另有 `macos-onboarding.json`：schema、installation_id、completed_at／completed_version、power_consent、key_id、verification（success、http_status、elapsed_ms、cost_usd、code、model、key_id、checked_at）。`macos-power.json` 存 schema、enabled、pending、original_sleep。兩者位於原 owner-only data-dir，沒有 KEY 或原始內容。`source-install.json` 新增 source_checkout，僅供明確來源更新；管理 session 只經 viewer stdin 傳遞。詳細生命週期見 [Mac 設定](MACOS-SETUP.md)。
+Mac source 另有 `macos-onboarding.json`：schema、installation_id、completed_at／completed_version、power_consent、key_id、verification（success、http_status、elapsed_ms、cost_usd、code、model、key_id、checked_at）。`macos-power.json` 存 schema、enabled、pending、original_sleep。兩者位於原 owner-only data-dir，沒有 Key 或原始內容。`source-install.json` 新增 source_checkout，僅供明確來源更新；管理 session 只經 viewer stdin 傳遞。詳細生命週期見 [Mac 設定](MACOS-SETUP.md)。
 
-profile 下 `bridge.sqlite`，WAL 模式、`secure_delete=ON`；並行存取用 RLock。版本目錄與 profile 分離。下列 nullable 依 SQLite 定義，不代表應用會為每筆提供值。沒有宣告 SQL foreign key；`requests.key_id` 是 API key 的邏輯關聯，拒絕請求可沒有 key。
+profile 下 `bridge.sqlite`，WAL 模式、`secure_delete=ON`；並行存取用 RLock。版本目錄與 profile 分離。下列 nullable 依 SQLite 定義，不代表應用會為每筆提供值。沒有宣告 SQL 外鍵；`requests.key_id` 是 Key 的邏輯關聯，拒絕請求可沒有 Key。
 
 ### settings
 
@@ -53,17 +53,17 @@ startup 不在 settings 表，是 Windows HKCU Run／平台啟動設定；隔離
 |---|---|---|
 | id | TEXT PRIMARY KEY | 隨機 UUID hex |
 | label | TEXT NOT NULL | 服務名稱，應用驗 1–60 字 |
-| prefix | TEXT NOT NULL | 完整 KEY 的前 15 字元，供識別；不是可用 KEY |
-| digest | TEXT NOT NULL UNIQUE | 完整 KEY 的 SHA256 hex；管理 API 不回傳 |
+| prefix | TEXT NOT NULL | 完整 Key 的前 15 字元，供識別；不是可用 Key |
+| digest | TEXT NOT NULL UNIQUE | 完整 Key 的 SHA256 hex；管理 API 不回傳 |
 | created_ts | REAL NOT NULL | Unix 秒 |
 | revoked_ts | REAL nullable | 非 null 表示撤銷 |
-| providers | TEXT NOT NULL | JSON array；新 KEY 預設 claude／codex；無獨立模型白名單 |
+| providers | TEXT NOT NULL | JSON array；新 Key 預設 claude／codex；無獨立模型白名單 |
 | rpm | INTEGER NOT NULL | 每分鐘請求上限 1–600，新建預設 600，既有值保留 |
-| profile_id | TEXT nullable | 這把 KEY 的 CLI 隔離目錄 id（32 位 hex，R-32／D-54）；新建為隨機 UUID hex，升級時既有 KEY 補為自己的 id |
+| profile_id | TEXT nullable | 這把 Key 的 CLI 隔離目錄 id（32 位 hex，R-32／D-54）；新建為隨機 UUID hex，升級時既有 Key 補為自己的 id |
 
-沒有 expires 欄位，KEY 長效直到撤銷／輪替。完整隨機 KEY 不寫 DB；建立／輪替一次回傳。輪替以同一交易建立新 KEY 並撤銷舊 KEY，保留 label／providers／rpm／profile_id（同一隔離目錄與 Codex 登入延續）。
+沒有 expires 欄位，Key 長效直到撤銷／輪替。完整隨機 Key 不寫 DB；建立／輪替一次回傳。輪替以同一交易建立新 Key 並撤銷舊 Key，保留 label／providers／rpm／profile_id（同一隔離目錄與 Codex 登入延續）。
 
-profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（目錄權限 0700）。D-56：保留目錄 `profiles/c0de0000000000000000000000000000` 是裝置 Codex 帳號（`codex/auth.json`、`auth.lock`），`profiles/00000000000000000000000000000000` 是登入狀態檢查用目錄；兩者都不是 KEY，撤銷與清除孤兒目錄都跳過。KEY 的 `codex/auth.json`／`auth.lock` 是指向帳號目錄的符號連結，不允許符號連結時為副本；使用 token 時不存在。裝置 secret 另有 `codex-access-token`（DPAPI／Keychain，ChatGPT 個人存取 token），與 `claude-oauth-token` 同樣只以環境變數交給子程序。撤銷後若沒有其他有效 KEY 使用同一 profile_id 即刪除該目錄；啟動時清除沒有有效 KEY 對應的目錄。`profiles/00000000000000000000000000000000` 是 Claude 長效 token 檢查用的探測目錄，不屬於任何 KEY、不被清除。目錄內只有 CLI 自己寫入的設定與登入，Bridge 不複製使用者主帳號的 `auth.json`／憑證進去。
+profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（目錄權限 0700）。D-56：保留目錄 `profiles/c0de0000000000000000000000000000` 是裝置 Codex 帳號（`codex/auth.json`、`auth.lock`），`profiles/00000000000000000000000000000000` 是登入狀態檢查用目錄；兩者都不是 Key，撤銷與清除孤兒目錄都跳過。Key 的 `codex/auth.json`／`auth.lock` 是指向帳號目錄的符號連結，不允許符號連結時為副本；使用 token 時不存在。裝置 secret 另有 `codex-access-token`（DPAPI／Keychain，ChatGPT 個人存取 token），與 `claude-oauth-token` 同樣只以環境變數交給子程序。撤銷後若沒有其他有效 Key 使用同一 profile_id 即刪除該目錄；啟動時清除沒有有效 Key 對應的目錄。`profiles/00000000000000000000000000000000` 是 Claude Token 檢查用的探測目錄，不屬於任何 Key、不被清除。目錄內只有 CLI 自己寫入的設定與登入，Bridge 不複製使用者主帳號的 `auth.json`／憑證進去。
 
 ### requests
 
@@ -112,9 +112,9 @@ profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（
 | finish_reason | TEXT | D-55：成功終態的 finish_reason（stop／length／content_filter／tool_calls；Decisions 為 stop）；失敗或舊列 null |
 | cache_discount | REAL | D-55：快取價目相對一般輸入價目省下的 USD（快取寫入較貴時為負）；無快取 token 或舊列 null |
 | client_request_id | TEXT | 選用 UUID request 識別碼，用於去重／receipt；不納入一般 CSV |
-| request_digest | TEXT | 帶 key id 的 canonical JSON SHA256，僅檢查識別碼內容衝突；不存原文、不納入 CSV |
+| request_digest | TEXT | 帶 Key id 的 canonical JSON SHA256，僅檢查識別碼內容衝突；不存原文、不納入 CSV |
 
-所有非主鍵欄位在 SQL 層可 null，應用於各階段補入。索引 `requests_time(created_ts)`；`request_dedupe(key_id,client_request_id)` 是 client_request_id 非 null 時的 UNIQUE partial index。沒有原文／訊息／附件／完整 key 欄位。
+所有非主鍵欄位在 SQL 層可 null，應用於各階段補入。索引 `requests_time(created_ts)`；`request_dedupe(key_id,client_request_id)` 是 client_request_id 非 null 時的 UNIQUE partial index。沒有原文／訊息／附件／完整 Key 欄位。
 
 `LOG_COLUMNS` 是一般寫入／更新／管理讀取／CSV 的 allowlist：上表除 client_request_id、request_digest 的欄位。只有專用 request_identity 路徑可寫入兩個內部去重欄位。管理匯出用 UTF-8 BOM，對 `= + - @` 開頭字串前置單引號避免 CSV formula injection。最多 10,000 列，UI 最多 500 列；clear 保留 queued／running。
 
@@ -134,12 +134,12 @@ D-55：`GET /api/v1/key` 的終身用量來源之一。收據依 `retention_days
 |---|---|
 | RAM tasks | 原始請求、結果、取消旗標及 rate window；結果最多約 10 分鐘，重啟不可恢復 |
 | openrouter-pricing.json | 公開模型牌價、來源與 fetched_at；`models` 為計費用價目，`listings` 為模型列表原樣價目（D-55，舊檔沒有時下次列模型即刷新）；TTL 900 秒；沒有推論內容 |
-| 配對 DPAPI 檔 | DEVICE_KEY，綁定目前 Windows 使用者；不是 client KEY；不入 repo 或安裝包 |
+| 配對 DPAPI 檔 | DEVICE_KEY，綁定目前 Windows 使用者；不是 Key；不入 repo 或安裝包 |
 | windows-control.dpapi | 本次啟動的管理 owner 憑證；不在報告中輸出 token／fragment URL |
 | windows-profile.json | 安裝根綁定既有 data-dir，避免更新改用另一 profile；D-58 在 `%LOCALAPPDATA%\AIGO LLM Bridge\bindings\<pack_id>.json` 另存一份，Setup 重建安裝根目錄後由它補回 |
 | windows-console.json | 自有 viewer pid、模式與版本；只用於該 profile 的生命週期 |
 | updates/ | 已驗 policy、序號／狀態、pending 收據與 metadata／DPAPI 備份；不備份原始推論內容 |
-| Cloudflare | 安裝者 Worker 設定／DEVICE_KEY secret；KEY digests 與請求結果 RAM 同步，沒有中央 Supabase |
+| Cloudflare | 安裝者 Worker 設定／DEVICE_KEY secret；Key digests 與請求結果 RAM 同步，沒有中央 Supabase |
 | 供應商 CLI | 其原有登入區，Bridge 不複製 auth.json、不 logout/login、不改全域 config |
 
 ## 遷移、備份與刪除
@@ -148,20 +148,20 @@ D-55：`GET /api/v1/key` 的終身用量來源之一。收據依 `retention_days
 
 啟動將 queued／running 設為 interrupted／503／process_restarted；原文不在磁碟，不能重播。更新使用 SQLite backup 並記 schema digest；recover 只允許原版本、相同 pack id／schema，不覆蓋新資料。手動備份不可只在運作時複製 sqlite 而漏 WAL；應停止此 profile 或使用 SQLite backup API。
 
-刪紀錄不刪裝置身分或 KEY，花費先彙總進 usage_archive。撤銷不清理歷史計量。遺失完整 client KEY 需輪替；換 Windows 使用者／重灌即使保留 SQLite，仍須授權恢復 DPAPI／配對。見 [裝置生命週期](DEVICE-IDENTITY.md)。
+刪紀錄不刪裝置身分或 Key，花費先彙總進 usage_archive。撤銷不清理歷史計量。遺失完整 Key 需輪替；換 Windows 使用者／重灌即使保留 SQLite，仍須授權恢復 DPAPI／配對。見 [裝置生命週期](DEVICE-IDENTITY.md)。
 
 ## Windows onboarding 檔案（0.8.0 候選）
 
-不新增 SQLite 表／settings 欄位；以下皆不保存原始 request／response 或完整 KEY：
+不新增 SQLite 表／settings 欄位；以下皆不保存原始 request／response 或完整 Key：
 
 | 檔案／位置 | 欄位與用途 |
 |---|---|
 | 安裝根 `windows-installation.json` | `schema=1`、`installation_id`；after-install 寫新 UUID，正常更新保留。不可與 device_id 混用。來源／舊包採 pack_id＋device_id 的穩定 fallback，新增安裝不刪原裝置資料。 |
 | profile `windows-onboarding.json` | `schema=1`、`installation_id`、`completed_at`、`completed_version`、`power_consent`、`key_id`；新安裝 ID 清除流程完成狀態，不碰 SQLite。`verification` 僅 success、http_status、elapsed_ms（可缺）、cost_usd（可缺）、code、model、key_id、checked_at。 |
 | profile `windows-power.json` | `schema=2`、`enabled`、`original_scheme`、`bridge_scheme`、`settings`（sleep／hibernate／unattended_sleep 支援項原 ac/dc）、`unsupported`。不保存或修改鎖定 HKCU。舊未發布 schema=1 已啟用設定需原候選先還原。 |
-| profile `windows-power-elevation.json` | 短期 UAC 請求：schema、nonce、operation（apply/restore）、created_at；五分鐘失效、完成／取消清除。nonce 非 client KEY，helper 不執行任意命令、不更改任何 HKCU。 |
+| profile `windows-power-elevation.json` | 短期 UAC 請求：schema、nonce、operation（apply/restore）、created_at；五分鐘失效、完成／取消清除。nonce 非 Key，helper 不執行任意命令、不更改任何 HKCU。 |
 
-onboarding／power 使用 atomic replace，與 SQLite／DPAPI 同放原 profile 並納入更新備份。安裝 UUID 位於不被 current 版本替換的根目錄；更新不重產。完整 KEY、協作 handoff 含 KEY 版本、HTTPS回覆、一次完成 proof、Cloudflare 原始輸出及 OAuth token 不寫入上述檔案。帳戶 ID／Worker／URL 仍沿用 settings，CLI憑證仍由各 CLI 管理。
+onboarding／power 使用 atomic replace，與 SQLite／DPAPI 同放原 profile 並納入更新備份。安裝 UUID 位於不被 current 版本替換的根目錄；更新不重產。完整 Key、協作 handoff 含 Key 版本、HTTPS回覆、一次完成 proof、Cloudflare 原始輸出及 OAuth token 不寫入上述檔案。帳戶 ID／Worker／URL 仍沿用 settings，CLI憑證仍由各 CLI 管理。
 
 版本更新保留完成旗標，不會默默執行未同意的電源變更；既有無紀錄的安裝升級後需跑一次精靈。日後若有不相容 onboarding schema，要先定遷移與相對應驗收，不用「刪 profile 重來」處理。
 
@@ -171,7 +171,7 @@ onboarding／power 使用 atomic replace，與 SQLite／DPAPI 同放原 profile 
 
 ## Mac 發布來源收據
 
-source ZIP 的 `source-release.json` 只含 schema=1、format=macos-byo-source、version、40位 Git commit。無 .git 的下載安裝使用此收據核對 VERSION 並填入 source-install.json.source_commit。外部 macos-source-manifest.json 另含 target、dirty、redistributable、package、size、sha256、requires_python、architecture、signed、entrypoint；公開來源 metadata，不包含使用者／KEY／裝置憑證。
+source ZIP 的 `source-release.json` 只含 schema=1、format=macos-byo-source、version、40位 Git commit。無 .git 的下載安裝使用此收據核對 VERSION 並填入 source-install.json.source_commit。外部 macos-source-manifest.json 另含 target、dirty、redistributable、package、size、sha256、requires_python、architecture、signed、entrypoint；公開來源 metadata，不包含使用者／Key／裝置憑證。
 
 ## 排隊與分段耗時（0.9.7-mac.1 候選）
 

@@ -24,8 +24,8 @@ class BridgeError(Exception):
 def provider_error(provider: str, status: int | None, message: str = "", retry_after: str | None = None) -> BridgeError:
     """把上游狀態碼翻成 Bridge 的錯誤。
 
-    上游 401/403 代表 **Bridge 的** 供應者金鑰有問題,不是呼叫端的,所以回 502 而不是原樣回 401 ——
-    否則呼叫端會以為自己的 source 金鑰錯了。
+    上游 401/403 代表 **Bridge 的** 供應者 API key 有問題,不是呼叫端的,所以回 502 而不是原樣回 401 ——
+    否則呼叫端會以為自己的 source Key 錯了。
     只有 400 類附上游訊息(前 300 字):那通常是請求形狀的問題,開發者需要看到;其餘一律不回原文。
     """
     if status is None:
@@ -40,7 +40,7 @@ def provider_error(provider: str, status: int | None, message: str = "", retry_a
         headers = {"Retry-After": retry_after} if retry_after else {}
         return BridgeError(429, "provider_rate_limited", f"{provider} 限流中,請稍後再試", status, headers)
     if status in (401, 403):
-        return BridgeError(502, "provider_auth", f"Bridge 的 {provider} 金鑰無效或權限不足,請聯絡管理者", status)
+        return BridgeError(502, "provider_auth", f"Bridge 的 {provider} API key 無效或權限不足,請聯絡管理者", status)
     if status == 402:
         return BridgeError(502, "provider_billing", f"Bridge 的 {provider} 帳戶有計費問題,請聯絡管理者", status)
     return BridgeError(502, "provider_error", f"{provider} 暫時無法服務", status)

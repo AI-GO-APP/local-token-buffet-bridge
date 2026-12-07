@@ -2,7 +2,7 @@
 
 端點
   GET  /healthz                    版本、實例、uptime(uptime 很小 = 剛冷啟動)
-  POST /bridge/session             source 金鑰 → 短效 session token(S2)
+  POST /bridge/session             source Key → 短效 session token(S2)
   POST /v1/chat/completions        OpenAI 形狀;stream=true 走 SSE(S2),否則延遲 N 毫秒才回(S3)
   GET  /v1/sse-hold?seconds=N      SSE 撐 N 秒、每 5 秒一個心跳,量平台對長連線的截斷(S2)
   GET  /v1/sse-gap?gap=N           SSE 先送一段、沉默 N 秒、再送一段,量閒置逾時(local 工單等 worker 時就是這個形狀)
@@ -93,7 +93,7 @@ async def healthz():
 @app.post("/bridge/session")
 async def session(request: Request, authorization: str | None = Header(default=None)):
     if _auth(authorization)["kind"] != "key":
-        raise HTTPException(403, "只有 source 金鑰能換 session token")
+        raise HTTPException(403, "只有 source Key 能換 session token")
     body = await request.json()
     user = str(body.get("user") or "").strip()
     if not user:

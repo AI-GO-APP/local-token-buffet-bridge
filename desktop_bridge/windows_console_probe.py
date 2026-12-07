@@ -43,7 +43,7 @@ def acceptance(window,api,directory,value):
         raise RuntimeError('Acceptance step timed out.')
     try:
         progress(stage)
-        wait(lambda:window.evaluate_js("Boolean(window.BridgePlatform?.native && typeof showToken==='function')"))
+        wait(lambda:window.evaluate_js("Boolean(window.BridgePlatform?.native && typeof showKey==='function')"))
         checks['actual_webview2_adapter_ready']=True
         checks['product_branding_rendered']=bool(window.evaluate_js(r"document.title.startsWith('Local Token Buffet Bridge') && document.querySelector('.brand').textContent.includes('Local Token Buffet') && !/ai[\s_-]+go/i.test(document.body.textContent)"))
         stage='onboarding_renderer'
@@ -66,17 +66,17 @@ def acceptance(window,api,directory,value):
         stage='native_key_copy'
         progress(stage)
         # A fixed application test invokes the real frontend event and native clipboard API.
-        window.evaluate_js('showToken('+json.dumps(created['token'])+'); document.getElementById("new-token").type="password";')
+        window.evaluate_js('showKey('+json.dumps(created['key'])+'); document.getElementById("new-key").type="password";')
         progress('native_key_click')
-        window.evaluate_js('document.getElementById("copy-token").click(); void(0);')
+        window.evaluate_js('document.getElementById("copy-key").click(); void(0);')
         progress('native_key_read')
-        wait(lambda:read_clipboard()==created['token'])
+        wait(lambda:read_clipboard()==created['key'])
         checks['actual_frontend_key_copy_exact']=True
         stage='same_key_http'
         progress(stage)
         port=state['local_port']
         request=urllib.request.Request(f'http://127.0.0.1:{port}/api/v1/models',
-            headers={'Authorization':'Bearer '+created['token']})
+            headers={'Authorization':'Bearer '+created['key']})
         opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open(request,timeout=25) as response:models=json.load(response)
         # A disposable runner has no subscription CLIs. Empty availability is
@@ -95,7 +95,7 @@ def acceptance(window,api,directory,value):
         rows=list(reader)
         checks['native_csv_exact_metadata_columns']=tuple(reader.fieldnames)==LOG_COLUMNS
         checks['native_csv_contains_synthetic_row']=any(r['model']=='synthetic' and r['prompt_tokens']=='17' for r in rows)
-        checks['csv_does_not_contain_key']=created['token'] not in output.read_text(encoding='utf-8-sig')
+        checks['csv_does_not_contain_key']=created['key'] not in output.read_text(encoding='utf-8-sig')
         checks['csv_save_selection_supplied_by_test']=True
         stage='browser_adapter'
         progress(stage)
@@ -107,7 +107,7 @@ def acceptance(window,api,directory,value):
         window.evaluate_js('window.BridgePlatform=window.__nativeAdapter; delete window.__nativeAdapter;')
         stage='metadata_only_profile'
         progress(stage)
-        checks['key_not_stored_plaintext']=all(created['token'].encode() not in p.read_bytes()
+        checks['key_not_stored_plaintext']=all(created['key'].encode() not in p.read_bytes()
             for p in Path(directory).rglob('*') if p.is_file() and p.suffix not in {'.lock','.tmp'})
         assert all(checks.values())
         success=True

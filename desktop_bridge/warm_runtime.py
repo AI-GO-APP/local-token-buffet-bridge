@@ -13,7 +13,7 @@ class CodexResource:
     def __init__(self, settings, cancel, deadline, *, profile='standard', home=None):
         # `home` is the owning key's CLI profile: its CODEX_HOME, login and workspace.
         if home is None:
-            raise BridgeError(503, 'profile_isolation', '找不到這把 key 的隔離設定目錄，未啟動 CLI。')
+            raise BridgeError(503, 'profile_isolation', '找不到這把 Key 的隔離設定目錄，未啟動 CLI。')
         began = time.monotonic()
         self.directory = tempfile.TemporaryDirectory(prefix='req-', dir=str(home.ensure().work))
         self.cwd = self.directory.name

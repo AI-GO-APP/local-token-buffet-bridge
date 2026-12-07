@@ -12,7 +12,7 @@
 
 分開記錄完整 input、output、total、cache read/write、reasoning、原生推論步驟、成功／失敗及成本。呼叫端若說「500 token」指 total，就以真 total 比較，不能只報 input。模型版本／努力程度／caller bytes／schema／tools／輸出要求必須相同；模型可見的隱藏指令仍可能不同，差異必須揭露。回應品質須通過固定語意檢查，不能靠關閉推理或縮短答案宣稱等價。小量單題不能推估 p95／訂閱額度／帳單等比例節省。
 
-目前的 500 是 `o200k_base` 對固定 caller 文字的估算，**不是 OpenRouter 收據**。Codex 真實 input 3,127→547→506、output 都是 6；最精簡候選 total 512。Claude 同份文字 input 1,061→1,022，output 104→77；估算器不等於 Claude tokenizer。尚無實際 OpenRouter KEY／receipt，本輪沒有取得或使用其憑證。
+目前的 500 是 `o200k_base` 對固定 caller 文字的估算，**不是 OpenRouter 收據**。Codex 真實 input 3,127→547→506、output 都是 6；最精簡候選 total 512。Claude 同份文字 input 1,061→1,022，output 104→77；估算器不等於 Claude tokenizer。尚無實際 OpenRouter Key／receipt，本輪沒有取得或使用其憑證。
 
 ## 結構性根因與可行方向
 
@@ -53,7 +53,7 @@ Claude 2.1.306 在 tools／MCP 皆空、替換 system prompt 後，仍加入環�
 
 優先尋找／要求上游提供**保留訂閱原生登入**、可明確關閉 context reminder 與所有 agent 工具的 headless inference 模式；先在 repo 留重現與需求，沒有授權不代使用者對外發訊息。SDK 若共用相同 harness，須先證明 wire 有差異，再花訂閱測試。
 
-可選的官方 API-key adapter 能提供更直接的 API 輸入，但它需要使用者自有 API KEY 與獨立帳務；不是現有訂閱的零成本替代，也不作自動 fallback。Codex 若日後官方設定失效，再評估公開原始碼的最小 CLI／上游修改、可重現建置與授權相容；本輪不需要 fork。兩者皆不採憑證抽取、私接訂閱 endpoint、修補個人 CLI、攔截正式 OAuth 或跨 caller 共用 thread。
+可選的官方 API-key adapter 能提供更直接的 API 輸入，但它需要使用者自有 API key 與獨立帳務；不是現有訂閱的零成本替代，也不作自動 fallback。Codex 若日後官方設定失效，再評估公開原始碼的最小 CLI／上游修改、可重現建置與授權相容；本輪不需要 fork。兩者皆不採憑證抽取、私接訂閱 endpoint、修補個人 CLI、攔截正式 OAuth 或跨 caller 共用 thread。
 
 ## 後續實作狀態
 

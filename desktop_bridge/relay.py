@@ -121,7 +121,7 @@ class Relay:
                 if self.session.stop.is_set(): raise ValueError('Relay is still stopping.')
                 return
             if not self.store.get('public_url'): raise ValueError('請先填入已部署的固定 HTTPS 網址。')
-            if not secret.load(self.store.directory): raise ValueError('請先設定雲端轉接的裝置配對 key。')
+            if not secret.load(self.store.directory): raise ValueError('請先設定雲端轉接的 Device Secret。')
             if self.session.stop.is_set(): self._reset()
             session = self.session
             self.thread = threading.Thread(target=self.loop, args=(session,), daemon=True, name='bridge-relay')

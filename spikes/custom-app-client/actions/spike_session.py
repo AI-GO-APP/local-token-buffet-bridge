@@ -1,10 +1,10 @@
 """S2:向 Bridge 換一枚短效 session token 給瀏覽器,讓前端直連 Bridge 串流。
 
-source 金鑰只活在這裡(ctx.secrets),不會出現在前端。token 綁定觸發者的平台身分(ctx.user_id)。
+source Key 只活在這裡(ctx.secrets),不會出現在前端。token 綁定觸發者的平台身分(ctx.user_id)。
 
 前置設定
   外部服務 slug `llm-bridge-spike` → Bridge 的網址(timeout_ms 30000)
-  secrets:SPIKE_KEY(Bridge 的 source 金鑰)、BRIDGE_PUBLIC_URL(前端要直連的網址)
+  secrets:SPIKE_KEY(Bridge 的 source Key)、BRIDGE_PUBLIC_URL(前端要直連的網址)
 """
 
 import time

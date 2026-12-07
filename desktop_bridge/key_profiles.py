@@ -1,4 +1,4 @@
-"""Per-key CLI profiles: each client key gets its own home, CLI state and workspace.
+"""Per-key CLI profiles: each Key gets its own home, CLI state and workspace.
 
 A key profile is the only filesystem a CLI child sees as "personal":
 HOME/USERPROFILE, CLAUDE_CONFIG_DIR and CODEX_HOME all point inside it, and

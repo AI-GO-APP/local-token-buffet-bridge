@@ -1,4 +1,4 @@
-"""呼叫端驗證:source 金鑰、HMAC 簽章、瀏覽器用的短效 session token;以及 worker 設備鑰匙。
+"""呼叫端驗證:source Key、HMAC 簽章、瀏覽器用的短效 session token;以及 worker 設備鑰匙。
 
 session token 格式:base64url(JSON {"s": source, "u": user, "e": exp}) "." base64url(HMAC-SHA256)
 只帶 source、使用者與到期時間,不帶任何權限;它能做的事由路由決定(只能打 /v1/*)。
@@ -82,7 +82,7 @@ def _source_for_key(settings: Settings, key: str) -> str | None:
 def authenticate(settings: Settings, headers, body: bytes) -> Caller:
     """headers 用不分大小寫的對應(Starlette 的 Headers)。驗不過丟 401。"""
     if not settings.source_keys:
-        raise BridgeError(503, "not_configured", "Bridge 尚未設定任何 source 金鑰(BRIDGE_KEY__<SOURCE>)")
+        raise BridgeError(503, "not_configured", "Bridge 尚未設定任何 source Key(BRIDGE_KEY__<SOURCE>)")
 
     source_hdr = headers.get("x-bridge-source")
     if source_hdr:

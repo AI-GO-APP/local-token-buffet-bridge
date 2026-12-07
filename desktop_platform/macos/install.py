@@ -27,7 +27,7 @@ def make_plist(home, python):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--uninstall', action='store_true', help='停止並移除背景服務;保留金鑰和設定')
+    ap.add_argument('--uninstall', action='store_true', help='停止並移除背景服務;保留 Key 和設定')
     ap.add_argument('--no-start', action='store_true', help='安裝檔案與設定,略過背景服務')
     ap.add_argument('--port', type=int, default=8790)
     args = ap.parse_args()
@@ -52,7 +52,7 @@ def main():
     plist.write_bytes(plistlib.dumps(make_plist(home, sys.executable)))
     plist.chmod(0o600)
     subprocess.run(['launchctl', 'bootstrap', domain, str(plist)], check=True)
-    print('已啟動。登入後會自動執行。用 credentials 指令查看金鑰。')
+    print('已啟動。登入後會自動執行。用 credentials 指令查看 Key。')
 
 
 def stop_service(domain):

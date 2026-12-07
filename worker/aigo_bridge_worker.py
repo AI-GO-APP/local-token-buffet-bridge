@@ -17,7 +17,7 @@
 使用邊界(docs/02-compliance.md):
   - 這支程式只會領到「擁有者 = 你」的工單;Bridge 端也會再擋一次
   - 它呼叫的是你電腦上的 Claude Code 本體(`claude -p`),不讀取、不複製、不轉送任何 Claude 登入憑證
-  - 不支援在伺服器 / CI 以長效 token(CLAUDE_CODE_OAUTH_TOKEN)執行:偵測到就拒絕啟動
+  - 不支援在伺服器 / CI 以 Token(CLAUDE_CODE_OAUTH_TOKEN)執行:偵測到就拒絕啟動
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-VERSION = "0.9.27"
+VERSION = "0.9.28"
 HOME = Path(os.environ.get("AIGO_BRIDGE_WORKER_HOME") or Path.home() / ".aigo-llm-bridge")
 CONFIG = HOME / "worker.json"
 SESSIONS = HOME / "sessions.json"
@@ -122,7 +122,7 @@ def preflight(claude: list[str]) -> dict:
     """確認是「本人互動登入」的 Claude Code。回傳 {email, method}(email 只用來遮罩輸出)。"""
     if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
         raise SystemExit("偵測到 CLAUDE_CODE_OAUTH_TOKEN。這支 worker 只能在你本人的電腦上、以互動登入的 "
-                         "Claude Code 執行,不支援長效 token 模式(見 docs/02-compliance.md)")
+                         "Claude Code 執行,不支援 Token 模式(見 docs/02-compliance.md)")
     try:
         out = subprocess.run(claude + ["auth", "status", "--json"], capture_output=True, timeout=60)
         status = json.loads(out.stdout.decode("utf-8") or "{}")

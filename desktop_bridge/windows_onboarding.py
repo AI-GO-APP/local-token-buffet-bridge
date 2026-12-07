@@ -60,7 +60,7 @@ def cloud_accounts(directory):
 def verify(store, key, model, public_url=None):
     """One explicit synthetic HTTPS POST; no redirects, raw body, or key on disk."""
     if not store.authenticate(key):
-        raise ValueError('Invalid client key.')
+        raise ValueError('Invalid Key.')
     endpoint = byo.origin(public_url if public_url is not None else store.get('public_url')) + '/api/v1'
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *_args, **_kwargs):
@@ -255,14 +255,14 @@ class Onboarding:
         resources = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
         return {'prompt': f'''請協助完成這台 Windows LLM Bridge 的 BYO Cloudflare 設定。你是 AI IDE 協作者，不要呼叫 Claude/Codex 的推論 CLI 當作設定 agent。
 先讀 {resources / 'docs/ONBOARDING.md'} 及 {resources / 'skills/byo-cloudflare/SKILL.md'}；有 repo 時另讀 docs/README.md。
-以原設定檔為準，不使用文件歷史網址／其他人的帳戶。不要更改本機 LLM 登入、正式 Windows 電源設定、現有 endpoint、device_id 或 client KEY，不碰 Mac 或其他 Cloud 專案。
+以原設定檔為準，不使用文件歷史網址／其他人的帳戶。不要更改本機 LLM 登入、正式 Windows 電源設定、現有 endpoint、device_id 或 Key，不碰 Mac 或其他 Cloud 專案。
 檢查 Node.js 24.22.1+（或 22.23.4+）、Wrangler 4.152.0、wrangler whoami --json。缺少時引導本人安裝與 wrangler login OAuth；不要要求 token、auth.json、DPAPI 檔或 Global API key。
 使用者必須明確選定自有 account：{account}。已綁定帳戶必須相同；不能因權限不足改用別的帳戶。
 先規劃：{base} byo plan --account-id <明確選定的 account ID>{arg}
 展示 Worker 名稱與帳戶後，依本次本人部署授權執行：{base} byo deploy --account-id <同一 account ID>{arg}
-沿用原設定檔；重試不刪除資料、不換 URL、不輪替 KEY。不要直接部署 repo 的 wrangler.jsonc 範本。
+沿用原設定檔；重試不刪除資料、不換 URL、不輪替 Key。不要直接部署 repo 的 wrangler.jsonc 範本。
 部署後：{base} byo status{arg}
-回到安裝精靈按「重新檢查」並繼續建立長效 KEY、真 HTTPS 測試與複製第三方串接訊息。不要將 KEY 或原始 request/response 存成檔案、聊天報告或 git。沒有實測不可宣稱完成。'''}
+回到安裝精靈按「重新檢查」並繼續建立Key、真 HTTPS 測試與複製第三方串接訊息。不要將 Key 或原始 request/response 存成檔案、聊天報告或 git。沒有實測不可宣稱完成。'''}
 
     def deploy(self, account, consent):
         if consent is not True or not isinstance(account, str) or not re.fullmatch('[a-fA-F0-9]{32}', account):
@@ -337,7 +337,7 @@ class Onboarding:
                 value.update(key_id=kid, verification=None)
                 self.proof = None
                 self.save(value)
-            return {'id': kid, 'token': key, 'integration': integration(self.store, key=key,
+            return {'id': kid, 'key': key, 'token': key, 'integration': integration(self.store, key=key,
                     catalog=getattr(getattr(self.owner, 'runtime', None), 'models', None))}
         if action == 'verify':
             key, model = data.get('key'), data.get('model')

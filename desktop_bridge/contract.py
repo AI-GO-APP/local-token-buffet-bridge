@@ -191,7 +191,7 @@ def _resolve(model_id, settings, caller, fields, parameter):
     if model is None:
         raise BridgeError(400, "model_not_found", "模型未設定；請先 GET /api/v1/models 查看可用模型。", parameter)
     if model["provider"] not in caller["providers"]:
-        raise BridgeError(403, "forbidden", "這把 key 未開放此模型來源。", parameter)
+        raise BridgeError(403, "forbidden", "這把 Key 未開放此模型來源。", parameter)
     return model, variant
 
 
@@ -394,7 +394,7 @@ def validate(body, settings, caller):
     if "metadata" in body:
         m = body["metadata"]
         if not isinstance(m, dict) or len(m) > 16 or any(not isinstance(k, str) or len(k) > 64 or not isinstance(v, str) or len(v) > 512 for k, v in m.items()):
-            raise BridgeError(400, "invalid_request", "metadata 最多 16 組；key 最多 64 字，string value 最多 512 字。", "metadata")
+            raise BridgeError(400, "invalid_request", "metadata 最多 16 組；欄位名最多 64 字，string value 最多 512 字。", "metadata")
     # metadata, user, session_id, trace, stream_options and cache_control are validated, then discarded.
     preferences = parse_provider(body.get("provider"))
     healing = _plugins(body.get("plugins"), fields)

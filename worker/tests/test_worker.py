@@ -35,7 +35,7 @@ def test_preflight_rejects_not_logged_in_and_token_mode(w, monkeypatch):
     monkeypatch.setenv("FAKE_CLAUDE_LOGGED_IN", "1")
     assert w.preflight(FAKE)["email"] == "owner@example.com"
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "x")
-    with pytest.raises(SystemExit, match="長效 token"):
+    with pytest.raises(SystemExit, match="Token"):
         w.preflight(FAKE)
 
 
