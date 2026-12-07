@@ -38,7 +38,7 @@ Windows 0.9.0 已整合安全修補及 Jev／模型查詢，合併發布並升�
 |---|---|---|
 | A-01 新安裝／部署 | R-01–03：無個人資料的包＋引導→自有Worker→固定endpoint、有效KEY、第三方訊息 | 乾淨profile，真實HTTPS，重複部署／重啟／更新前後hash與認證；不把撤銷所有測試KEY後的空profile當交付 |
 | A-02 KEY生命週期 | R-04：新建兩來源預設、scope／RPM、輪替舊KEY失效、撤銷取消自有工作 | 管理API＋真HTTP models；frozen前端copy→OS clipboard精確讀回，測試KEY最後撤銷 |
-| A-03 API相容 | R-05–06、R-33：指定model、預設／auto、非串流標準回應；strict 政策 unsupported 參數明確400，openrouter 政策丟棄並回報；models 備援、provider 排除、Claude 序列化歷史、healing、metadata GET | contract／service測試＋合成模型I/O（`test_openrouter_compat.py`）；真CLI推論另列，不以假 runner 代替 |
+| A-03 API相容 | R-05–06、R-33：指定model、預設／auto、非串流標準回應；strict 政策 unsupported 參數明確400，openrouter 政策丟棄並回報；models 備援、provider 排除、Claude 序列化歷史、healing、metadata GET；D-55 價格與用量欄位照 OpenRouter | contract／service測試＋合成模型I/O（`test_openrouter_compat.py`、`test_pricing_parity.py`）；真CLI推論另列，不以假 runner 代替 |
 | A-04 成本／工具 | R-07：數值cost、cache／reasoning不重算、格式失敗仍有已知billing、工具只提案 | pricing／tool_contract／receipt測試＋真CLI／外部呼叫獨立報告 |
 | A-05 儲存隱私 | R-08：metadata欄位、CSV、篩選、刪除保留active，內容／完整KEY不落檔 | schema／掃描合成標記、CSV精確欄位、資料回讀 |
 | A-06 CLI隔離 | R-09：不接續個人session、不改全域設定、不操作使用者視窗 | ephemeral／no persistence與供應商狀態檢查；不把模擬runner當真CLI證據 |
@@ -110,3 +110,5 @@ R-26／D-46 的Mac0.9.13連線重用／batch8驗收見 [本輪收據](qa/2026-10
 R-29／D-49 Mac0.9.16按owner要求以4＋4／32／32零推論簡易驗收交付；來源／CI／公開ZIP／原profile更新及回復逐項見 [本輪收據](qa/2026-10-24-macos-32-operator-release.md)。未要求或執行32／64真推論壓測，不改寫#39／#60歷史失敗／原完整門檻。
 
 R-33／D-51～D-53（2026-12-07）：source 與 CI 層級以合成 runner 驗證參數政策、provider 排除、`models` 備援只在無用量時切換、Claude 多輪序列化、response-healing、OpenRouter 形狀的 generation／key／tools／endpoints 讀取，以及 Worker 0.9.7-relay 的新 GET 路徑、generation query 轉送與 header 白名單（`desktop_bridge/tests/test_openrouter_compat.py`、`cloudflare/test/relay.test.js`）。未驗：真 Claude 對序列化歷史的回答品質、真訂閱下的 fallback 錯誤分類；擁有者 Worker 尚未部署 0.9.7-relay 前，經公開 HTTPS 的新 GET 路徑回 404、新 header 不會轉送。
+
+D-55（2026-12-07）：以合成資料驗證分段價「大於」門檻、原順序後者覆蓋、UTC 時段跨午夜與星期條件、無法辨識條件拒絕定價、cache_discount 計算、列表價目保留 OpenRouter 原始字串與 overrides、快取過期刷新與失敗退避、key 用量在保留期刪除與清除紀錄後不變且日／週／月分項正確，以及 key／generation／models／endpoints 含 OpenRouter OpenAPI 必填欄位（`desktop_bridge/tests/test_pricing_parity.py`）。必填欄位清單取自 2026-12-07 的 openrouter.ai/openapi.json。未驗：真訂閱推論下的 cache_discount 數值；經公開 HTTPS 讀取仍需 Worker 0.9.7-relay。

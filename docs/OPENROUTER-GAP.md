@@ -66,7 +66,7 @@
 | Batch API（半價、24 小時） | 無；`/bridge/v1/jobs` 是單筆非同步，結果只在 RAM 留 10 分鐘 | 不做 | 訂閱沒有批次折扣；24 小時結果保存違反 D-04 原文不落地 |
 | Files API、Containers | 無 | 不做 | 同樣違反 D-04；檔案以 request 內嵌方式處理（§3） |
 | Generation 查詢（`GET /api/v1/generation?id=`） | 只有 `/bridge/v1/receipts/{uuid}`，要呼叫端自帶 UUID | Bridge | 用既有 SQLite metadata 回 token、cost、model、耗時；不含原文 |
-| 目前 key 資訊（`GET /api/v1/key`）、Credits | 無 | Bridge／例外 | key 的 label、RPM、累計牌價成本可回；訂閱餘額查不到，credits 屬例外 |
+| 目前 key 資訊（`GET /api/v1/key`）、Credits | 無 | Bridge／例外 | key 的 label、RPM、終身與日／週／月累計牌價成本可回（D-55）；訂閱餘額查不到，credits 屬例外 |
 | Models（`GET /api/v1/models`） | 有，但每個模型只回 id、name、owned_by 和一份寫死的 `supported_parameters` | Bridge | 補 `pricing`（已有牌價目錄）、`context_length`、`architecture.input_modalities`，`supported_parameters` 依模型來源如實列出 |
 | Server tools 目錄（`GET /api/v1/tools`） | 無 | Bridge | 列出 Bridge 實際支援的 server tools |
 | 模型 endpoints、providers 清單 | 無 | Bridge | 每個模型固定一個 endpoint，可回靜態結果 |
@@ -231,7 +231,9 @@ OpenRouter 的 server tools 沒有一個在呼叫者的電腦上執行：shell �
 - `context-compression` 只依政策回報，沒有實作截斷（缺各模型 context 長度）。
 - 回應沒有補 `usage.cost_details`，只補 `is_byok:false`。
 - `strict` 政策下並非完全沿用舊行為：`provider` 的 order 等偏好、`plugins` 的 response-healing、`cache_control`、`name`、`trace`、`stream_options`、Claude 多輪歷史這些已有等價結果的項目，不論政策都接受；只有 2.3 的例外與尚待 spike 的欄位仍回 400。
-- `GET /models` 的 `pricing` 只取已快取的公開牌價，牌價從未載入過時為 null；`context_length` 一律 null。
+- `GET /models` 的 `context_length` 一律 null。
+
+**價格回傳對齊（core 0.9.22，D-55）**：0.9.20 的 GET 端點與 OpenRouter 有五處價格差異（科學記號價格字串、列表少了分段價、列表只讀快取不刷新、key 用量只算保留期且無日／週／月分項、generation 缺必填欄位），另有計費分段門檻用「大於或等於」並重新排序。已全部改照 OpenRouter：列表回公開目錄原樣價目並會刷新、計費照 OpenRouter 條件與順序（含時段條件）、key 用量終身累計並有日／週／月分項、四個端點補齊 OpenAPI 必填欄位。回歸測試在 `desktop_bridge/tests/test_pricing_parity.py`。仍不同之處：generation 明細依 `retention_days` 刪除後 404；Bridge 沒有的資料（上游成本、BYOK、預算、媒體與搜尋計數、uptime）回 null 或 0。
 - 新 GET 路徑與 `X-Generation-Id`、`X-Bridge-Ignored-Parameters` 經公開 HTTPS 轉送，需要擁有者把自己的 Worker 更新到 0.9.7-relay；本機 API 不受影響。
 
 ### 階段 2：spike 確認後的原生映射

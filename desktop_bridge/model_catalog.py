@@ -17,6 +17,7 @@ NATIVE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 PROVIDER_NAMES = {"claude": "Anthropic", "codex": "OpenAI"}
 SUPPORTED_PARAMETERS = ("response_format", "structured_outputs", "reasoning", "reasoning_effort", "tools",
     "tool_choice", "parallel_tool_calls")
+API_PATHS = ("/api/v1/chat/completions",)
 
 
 class ModelCatalog:
@@ -113,22 +114,25 @@ class ModelCatalog:
         return {"object": "list", "data": copy.deepcopy(result), "inference_performed": False}
 
     def models(self, caller, pricing=None):
-        """OpenRouter-shaped model list. Prices come only from the cached public catalog; unknown is
-        null, never invented. supported_parameters lists what has real behavior (D-51)."""
+        """OpenRouter-shaped model list. Pricing is OpenRouter's own public object for the mapped
+        model, verbatim (D-55); unknown is null, never invented. supported_parameters lists what has
+        real behavior (D-51)."""
         data = []
         for m in self.capabilities(caller)["data"]:
             if m["availability"]["state"] == "unavailable":
                 continue
-            rates = pricing.peek(m) if pricing is not None else None
             data.append({"id": m["id"], "canonical_slug": m["id"], "name": m["id"], "object": "model",
                 "owned_by": m["provider"], "provider_name": PROVIDER_NAMES[m["provider"]], "created": 0,
                 "description": "", "context_length": None,
                 "architecture": {"modality": "text+image->text", "input_modalities": ["text", "image"],
                                  "output_modalities": ["text"], "tokenizer": "Claude" if m["provider"] == "claude" else "GPT",
                                  "instruct_type": None},
-                "pricing": None if rates is None else {k: v for k, v in rates.items() if k != "overrides"},
+                "pricing": pricing.listing(m) if pricing is not None else None,
                 "top_provider": {"context_length": None, "max_completion_tokens": None, "is_moderated": False},
-                "per_request_limits": None, "supported_parameters": list(SUPPORTED_PARAMETERS)})
+                "per_request_limits": None, "supported_parameters": list(SUPPORTED_PARAMETERS),
+                "default_parameters": None, "supported_voices": None,
+                "links": {"details": "/api/v1/models/" + m["id"] + "/endpoints"},
+                "endpoints": list(API_PATHS)})
         return {"object": "list", "data": data}
 
     def routing_models(self, caller):

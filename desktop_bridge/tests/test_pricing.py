@@ -43,10 +43,11 @@ def test_cache_read_write_and_reasoning_not_counted_twice():
     assert q.headers['X-Bridge-Cost-Source']=='openrouter-list-price-estimate'
 
 
-def test_long_context_tier_applies_at_boundary():
+def test_long_context_tier_applies_strictly_above_threshold():
+    # OpenRouter: an override applies when prompt tokens are strictly greater than min_prompt_tokens.
     q=Quote('openai/gpt-6.1-sol',1,RATES)
-    assert q.usage({'prompt_tokens':271999,'completion_tokens':1})['cost']==float(Decimal(271999)*Decimal('0.000002')+Decimal('0.00001')+Decimal('.001'))
-    assert q.usage({'prompt_tokens':272000,'completion_tokens':1})['cost']==float(Decimal(272000)*Decimal('0.000004')+Decimal('0.000015')+Decimal('.001'))
+    assert q.usage({'prompt_tokens':272000,'completion_tokens':1})['cost']==float(Decimal(272000)*Decimal('0.000002')+Decimal('0.00001')+Decimal('.001'))
+    assert q.usage({'prompt_tokens':272001,'completion_tokens':1})['cost']==float(Decimal(272001)*Decimal('0.000004')+Decimal('0.000015')+Decimal('.001'))
 
 
 def test_cache_survives_restart_refreshes_and_never_reuses_expired_offline_price(tmp_path):
