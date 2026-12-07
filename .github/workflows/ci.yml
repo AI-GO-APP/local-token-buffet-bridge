@@ -39,36 +39,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: 編譯檢查所有 Python 檔
-        run: python -m compileall -q tools spikes hosted worker clients examples desktop_bridge
+        run: python -m compileall -q tools spikes desktop_bridge desktop desktop_platform packaging
       - name: 現行產品文件覆蓋與連結
         run: python tools/check_product_docs.py
-      - name: 範例裡的客戶端副本與 clients/ 正本一致
-        run: python tools/sync_clients.py --check
-
-  tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: "3.12"
-      - name: 安裝測試相依
-        run: pip install -r spikes/hosted-echo/requirements.txt httpx pytest
-      - name: pytest(hosted-echo)
-        run: python -m pytest spikes/hosted-echo -q
-
-  hosted:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: "3.12"
-      - name: 安裝相依
-        run: pip install -r hosted/requirements.txt pytest
-      - name: pytest(Bridge、三種客戶端、Hosted 範例)
-        working-directory: hosted
-        run: python -m pytest -q
 
   secrets:
     runs-on: ubuntu-latest
@@ -125,7 +98,7 @@ jobs:
             exit 0
           fi
           changed=$(git diff --name-only "$BASE_SHA"...HEAD \
-            | grep -vE '^(\.github/|spikes/|hosted/tests/|worker/tests/|tools/tests/)' || true)
+            | grep -vE '^(\.github/|spikes/|tools/tests/)' || true)
           if [ -z "$changed" ]; then
             echo "只改了 CI、spikes 或測試,不需要發版"
             exit 0
@@ -139,19 +112,3 @@ jobs:
           echo "$changed" | sed 's/^/  /'
           base_version=$(git show "$BASE_SHA:VERSION" | head -n1 | tr -d '\r ')
           python tools/version.py --newer-than "$base_version"
-
-  worker:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        with:
-          python-version: "3.12"
-      - name: 安裝 pytest(worker 本身只用標準函式庫)
-        run: pip install pytest
-      - name: pytest(worker)
-        working-directory: worker
-        run: python -m pytest tests -q -p no:cacheprovider

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.18：以 core 0.9.31 重新打包 Windows internal 安裝器；安裝內容的功能不變（D-61 只移除 repo 內舊產品線）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.17：以 core 0.9.30 重新打包 Windows internal 安裝器，帶入測試模型只列可用模型。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.16：以 core 0.9.29 重新打包 Windows internal 安裝器，帶入 Cloudflare 授權與 Worker 部署合一（D-60）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.15：以 core 0.9.28 重新打包 Windows internal 安裝器，帶入 Key／Token 用詞統一。安裝器更新不部署 Worker，沿用原 URL／device／Key。
@@ -17,6 +18,10 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.31] - 2026-12-08
+
+- 移除平台 Hosted App 產品線（D-61）：`hosted/`、`worker/`、`clients/`、`examples/`、相關 spikes（S2–S5）、tools（Hosted 部署、端到端、mock、sync_clients）與 CI 工作。原始碼留在 Git 歷史。Core Release 不再附 worker／clients 檔案；`version.py` 只同步 `desktop_bridge/__init__.py`。安裝包本來就不含這些程式，也不需要 httpx、fastapi。
 
 ## [0.9.30] - 2026-12-08
 

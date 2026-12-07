@@ -40,7 +40,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install pytest
       - name: 共用核心與本平台回歸
-        run: python -m pytest desktop/tests desktop_platform/macos/tests worker/tests -q
+        run: python -m pytest desktop/tests desktop_platform/macos/tests -q
       - name: 原生安裝與設定煙霧測試
         env:
           AIGO_DESKTOP_HOME: ${{ runner.temp }}/aigo-desktop-smoke

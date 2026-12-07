@@ -10,7 +10,6 @@
 
 ## 檢查
 
-- [ ] 改了 `clients/` 就跑過 `python tools/sync_clients.py`
 - [ ] `hosted`、`worker`、`tools/tests` 的 pytest 通過
 - [ ] 沒有任何 secret、Key、Token、`.env`(`python tools/scan_secrets.py`)
 - [ ] 沒有任何特定客戶、租戶、專案或人名(含 commit 訊息與作者名)

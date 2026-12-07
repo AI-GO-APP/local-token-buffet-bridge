@@ -4,7 +4,7 @@
 
 Mac `macos_management.py` 使用共用管理 server 與 Windows onboarding coordinator 的平台方法；`macos_onboarding.py` 提供 Keychain／Terminal／source profile 適配，`macos_power.py` 僅管理 AC sleep。`macos_console.py` 是獨立 Cocoa／WKWebView viewer，憑證經 stdin，關窗不停止服務。來源更新由 `tools/mac_service.py` 排空、安裝與失敗回復；不使用 Windows 更新 feed。契約見 [Mac 設定](MACOS-SETUP.md)。
 
-適用 `desktop_bridge/`＋`cloudflare/`＋Windows 安裝器。舊 `hosted/` 架構見 [歷史文件](01-architecture.md)，不作新版契約。
+適用 `desktop_bridge/`＋`cloudflare/`＋Windows 安裝器。舊平台 Hosted App 架構（`hosted/`）已依 D-61 移除，只留在 Git 歷史與 [歷史文件](01-architecture.md)，不作新版契約。
 
 ```mermaid
 flowchart LR

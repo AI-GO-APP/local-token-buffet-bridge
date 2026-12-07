@@ -57,7 +57,7 @@ node --test packaging/windows/tests/platform.test.js
 python tools/lint_terms.py --require
 ```
 
-`hosted/`、`worker/`、`desktop/`、編號 01–13 文件與 [舊 README](README-LEGACY.md) 是歷史產品線，不作現行 BYO 契約或安裝入口。
+`desktop/`、編號 01–13 文件與 [舊 README](README-LEGACY.md) 是歷史產品線，不作現行 BYO 契約或安裝入口。舊的 平台 Hosted App 產品線（`hosted/`、`worker/`、`clients/`、`examples/`）已依 D-61 移除，只留在 Git 歷史。
 
 
 標準 API 容量為每裝置 64 筆同時推論，Claude／Codex 與 Chat／Jev Decisions 共用；可直接並行 POST。詳見 [併發規格及驗證邊界](docs/CONCURRENCY.md)。
