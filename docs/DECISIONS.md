@@ -1,5 +1,7 @@
 # 產品決策紀錄
 
+**D-61 採用 2026-12-08：移除平台 Hosted App 產品線。** 現行產品是使用者自有 Cloudflare Worker 轉接的本機 Bridge，與平台 Hosted App 無關。舊產品線的 `hosted/`（部署成 Hosted App 的 FastAPI Bridge）、`worker/`（向 Hosted Bridge enroll 的本機 worker）、`clients/` 與 `examples/`（呼叫 Hosted Bridge 的 priority／session／enrollment／串流 API，現行 Bridge 不提供），以及只為它存在的 spikes（S2–S5）、tools（Hosted 部署、端到端、mock、sync_clients）與 CI 工作一併移除，原始碼留在 Git 歷史。Core Release 不再附 worker／clients 檔案，只放 CHANGELOG 段落；`version.py` 只同步 `desktop_bridge/__init__.py`。安裝包本來就不含這些程式，也不需要 httpx、fastapi 等套件。`desktop/` 仍由 macOS 舊桌面封裝使用，不在此次範圍。
+
 **D-60 採用 2026-12-08：Cloudflare 授權與 Worker 部署在同一處完成。** 精靈原本把「登入 Cloudflare」與「部署 Worker」拆成兩步，設定頁則只有手動網址與 Device Secret，沒有授權或部署。現在精靈合併為一步「授權 Cloudflare 並部署 Worker」（① 官方登入 ② 明確選自有帳戶 ③ 部署並綁定），全程四步；設定頁「Cloudflare Worker」卡使用同一元件與同一組後端動作（login／refresh／deploy），完成安裝後也能重新授權或重新部署，沿用原 URL、device 與 Key。手動網址、Device Secret 與 Named Tunnel 保留在進階摺疊。
 
 **D-59 採用 2026-12-08：可用模型清單來自裝置帳號本身，啟動、每 24 小時與手動刷新時更新，牌價一起更新。** 同一帳號升級方案就可能多出模型，所以清單不能只靠登錄。Codex 用 app-server `model/list`（含 `includeHidden`）列出帳號可用的全部模型；ChatGPT 帳號會拒絕清單外的模型，因此這份清單是權威：已登錄但不在清單（含 hidden）的 Codex 模型標為 unavailable `not_in_account_catalog`，不出現在 `/api/v1/models`，成功推論證據也不能把它加回來。這取代 Codex 部分原本「選單目錄缺席不等於拒絕」的規則。Claude Code 以 stream-json `initialize` 控制請求取得 /model 選單（`models[].resolvedModel`），不送任何訊息、不推論；Claude 也接受選單外的明確 ID，所以它的清單只新增模型、不排除登錄模型。兩邊都在裝置帳號的隔離 profile（D-56）讀取，從不使用擁有者自己的 CLI 登入。清單成功時快取 24 小時，失敗 300 秒後重試；啟動時、每 24 小時、`/bridge/v1/models/refresh` 與裝置帳號登入狀態變動時重新讀取，每次也一起刷新 OpenRouter 牌價。省略或 auto 的 model、交接範例預設改用帳號可用的模型（保存的 default_model 可用就用它）；明確指定的模型不暗中替換。

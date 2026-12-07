@@ -36,15 +36,14 @@ def test_every_doc_is_listed_in_readme():
     assert not check()
 
 
-def test_release_assets_exist():
-    text = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
-    assets = re.findall(r"^\s+((?:worker|clients)/\S+)", text, re.M)
-    assert assets, "release.yml 沒有列出任何附件"
-    assert all((ROOT / a).exists() for a in assets), assets
-    names = [a.rsplit("/", 1)[-1] for a in assets]
-    assert len(names) == len(set(names)), "Release 附件檔名重複,下載網址會衝突"
-    # docs/04 教使用者用這個檔名下載
-    assert "aigo_bridge_worker.py" in names
+def test_hosted_product_line_stays_removed():
+    """D-61: the platform Hosted App line (hosted/, worker/, clients/, examples/) is gone; nothing may point back to it."""
+    for name in ("hosted", "worker", "clients", "examples"):
+        assert not (ROOT / name).exists(), name
+    workflows = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / ".github/workflows").glob("*.yml"))
+    for stale in ("hosted", "worker", "clients", "examples"):
+        assert not re.search(r"(?<![\w./-])" + stale + "/", workflows), stale
+    assert "sync_clients" not in workflows and "aigo_bridge_worker" not in workflows
 
 
 def test_no_leftover_skill_sync_references():

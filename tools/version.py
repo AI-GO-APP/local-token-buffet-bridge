@@ -1,16 +1,14 @@
 """版本號的單一來源是根目錄的 `VERSION`;這支工具把它同步到程式碼裡的常數,並檢查 CHANGELOG。
 
-為什麼要這支:版本號同時出現在四個地方,任何一個沒跟上都會出事——
+為什麼要這支:版本號同時出現在兩個地方,任何一個沒跟上都會出事——
 - `VERSION`                        tag、Release 與 CHANGELOG 段落都以它為準
-- `hosted/bridge/config.py`         Bridge 的 `/healthz` 與 `/worker/heartbeat` 回報
-- `worker/aigo_bridge_worker.py`    worker 的心跳與 User-Agent
-- `clients/python/aigo_bridge.py`   Python 客戶端的 User-Agent(examples/ 的副本由 sync_clients 同步)
+- `desktop_bridge/__init__.py`     Bridge 的 `/health`、管理台與 User-Agent 回報
 
 用法:
     python tools/version.py                  # 列出每個地方的版本號
     python tools/version.py --check          # 不一致、或 CHANGELOG 沒有這一版的段落 → 結束碼 1(CI 用)
     python tools/version.py --bump minor     # 或 major / patch / 0.3.0:
-                                             #   改 VERSION 與三個常數、同步 examples/、
+                                             #   改 VERSION 與 Bridge 的版本常數、
                                              #   把 CHANGELOG 的 [Unreleased] 改成這一版的段落
     python tools/version.py --newer-than 0.1.0   # VERSION 必須嚴格新於給的版本(PR 檢查用)
     python tools/version.py --notes          # 印出 CHANGELOG 裡這一版的段落(release workflow 用)
@@ -21,7 +19,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -30,9 +27,6 @@ VERSION_FILE = ROOT / "VERSION"
 CHANGELOG = ROOT / "CHANGELOG.md"
 # 每個檔案裡寫著 `VERSION = "x.y.z"` 的那一行
 CONSTANTS = [
-    ROOT / "hosted" / "bridge" / "config.py",
-    ROOT / "worker" / "aigo_bridge_worker.py",
-    ROOT / "clients" / "python" / "aigo_bridge.py",
     ROOT / "desktop_bridge" / "__init__.py",
 ]
 CONST_RE = re.compile(r'^(?:VERSION|__version__) = "([^"]+)"$', re.MULTILINE)
@@ -125,9 +119,6 @@ def bump(how: str) -> str:
     today = dt.date.today().isoformat()
     text = text.replace(UNRELEASED, f"{UNRELEASED}\n\n## [{new}] - {today}", 1)
     CHANGELOG.write_bytes(text.encode("utf-8"))
-
-    # examples/ 裡的 Python 客戶端副本也帶著版本號
-    subprocess.run([sys.executable, str(ROOT / "tools" / "sync_clients.py")], check=True)
     return new
 
 

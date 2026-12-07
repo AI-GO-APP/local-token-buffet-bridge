@@ -7,8 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-FILES = ["VERSION", "CHANGELOG.md", "hosted/bridge/config.py", "worker/aigo_bridge_worker.py",
-         "clients/python/aigo_bridge.py"]
+FILES = ["VERSION", "CHANGELOG.md", "desktop_bridge/__init__.py"]
 
 
 @pytest.fixture
@@ -23,7 +22,6 @@ def repo(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "VERSION_FILE", tmp_path / "VERSION")
     monkeypatch.setattr(mod, "CHANGELOG", tmp_path / "CHANGELOG.md")
     monkeypatch.setattr(mod, "CONSTANTS", [tmp_path / rel for rel in FILES[2:]])
-    monkeypatch.setattr(mod.subprocess, "run", lambda *a, **k: None)   # 不跑 sync_clients
     return mod, tmp_path
 
 
@@ -38,7 +36,7 @@ def test_mismatch_is_reported(repo):
     mod, root = repo
     (root / "VERSION").write_text("9.9.9\n", encoding="utf-8")
     found = mod.problems()
-    assert any("config.py" in p for p in found)
+    assert any("__init__.py" in p for p in found)
     assert any("CHANGELOG" in p for p in found)
 
 

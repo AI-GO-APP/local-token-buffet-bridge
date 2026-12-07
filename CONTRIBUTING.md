@@ -1,6 +1,6 @@
 # 參與開發與維護
 
-先讀 [AGENTS](AGENTS.md) 與[產品文件入口](docs/README.md)。現行產品為 Windows／macOS BYO Cloudflare LLM Bridge；`hosted/`、`worker/`、`desktop/` 及編號 01–13 文件是歷史產品線。安裝依 [README](README.md) 分流；Agent 使用 [安裝 prompt](docs/AI-AGENT-SETUP.md)。
+先讀 [AGENTS](AGENTS.md) 與[產品文件入口](docs/README.md)。現行產品為 Windows／macOS BYO Cloudflare LLM Bridge；`desktop/` 與編號 01–13 文件是歷史產品線；平台 Hosted App 產品線（`hosted/`、`worker/`、`clients/`、`examples/`）已依 D-61 移除，只留在 Git 歷史。安裝依 [README](README.md) 分流；Agent 使用 [安裝 prompt](docs/AI-AGENT-SETUP.md)。
 
 ## 分支、驗證與合併
 
@@ -14,7 +14,6 @@ python -m pytest desktop_bridge/tests packaging/windows/tests tools/tests -q
 node --test cloudflare/test/relay.test.js
 node --test packaging/windows/tests/platform.test.js
 python tools/version.py --check
-python tools/sync_clients.py --check
 python tools/scan_secrets.py
 python tools/lint_terms.py --require
 ```
