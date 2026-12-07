@@ -211,6 +211,22 @@ class ModelCatalog:
             result += [m for m in _account_rows(provider, snapshot, registered) if _in_account(m, snapshot)]
         return result
 
+    def cached_account_models(self, providers=("claude", "codex")):
+        """account_models() from the lists already read, never starting discovery (safe for the
+        console's frequent state polls). None until no provider list has been read yet."""
+        registered = self.store.get("models")
+        snapshots = {p: self.snapshots.get(p) for p in providers}
+        if not any(snapshots.values()):
+            return None
+        result = []
+        for provider in [p for p in ("codex", "claude") if p in providers]:
+            cached = snapshots.get(provider)
+            snapshot = cached[2] if cached else {"models": None}
+            if snapshot.get("ready") is False:
+                continue
+            result += [m for m in _account_rows(provider, snapshot, registered) if _in_account(m, snapshot)]
+        return result
+
     def default_model(self, providers=("claude", "codex")):
         """The owner's default model when the accounts can use it; otherwise the first usable one."""
         chosen = self.store.get("default_model")

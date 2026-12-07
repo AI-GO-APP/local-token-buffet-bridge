@@ -177,3 +177,19 @@ def test_omitted_model_uses_a_default_the_account_can_use(tmp_path):
         # An explicit registered model is never swapped silently.
         assert rt.validate_request({**body,'model':'openai/gpt-6-astra'},caller,'chat').model['id']=='openai/gpt-6-astra'
     finally:rt.stop();s.close()
+
+
+def test_cached_account_models_never_start_discovery(tmp_path):
+    s=Store(tmp_path);calls=[]
+    def discover(p,*_):
+        calls.append(p)
+        if p=='codex':return {'ready':True,'models':['gpt-6-luna'],'source':'cli_catalog','authoritative':True}
+        return {'ready':True,'models':['claude-opus-5-5'],'source':'cli_catalog','authoritative':False}
+    cat=ModelCatalog(s,discover=discover,generation=lambda *_:'a')
+    assert cat.cached_account_models() is None and calls==[]  # Nothing read yet: unknown, no CLI started.
+    cat.refresh()
+    ids=[m['id'] for m in cat.cached_account_models()]
+    assert ids[0]=='openai/gpt-6-luna' and 'openai/gpt-6-astra' not in ids
+    assert {'anthropic/claude-haiku-4.5','anthropic/claude-opus-5.5'}<=set(ids)
+    assert len(calls)==2
+    s.close()

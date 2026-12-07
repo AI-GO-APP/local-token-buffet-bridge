@@ -210,7 +210,14 @@ class ManagementServer:
                 "counts": counts, "auth": auth, "auth_checking": checking,
                 "public_endpoint": self.public_endpoint.snapshot(),
                 "tunnel": self.tunnel.state, "relay": self.relay.state if self.relay else "未啟用",
-                "logs": self.store.logs(limit=6)}
+                "logs": self.store.logs(limit=6), "usable_models": self.usable_models()}
+
+    def usable_models(self):
+        """D-59: model IDs the device accounts can use, from the cached lists only; None if unknown."""
+        catalog = getattr(self.runtime, "models", None)
+        try: models = catalog.cached_account_models() if hasattr(catalog, "cached_account_models") else None
+        except Exception: return None
+        return None if models is None else [m["id"] for m in models]
 
     def logs(self, query, limit=500):
         return self.store.logs(query.get("status", [""])[0], query.get("provider", [""])[0], limit=limit)
