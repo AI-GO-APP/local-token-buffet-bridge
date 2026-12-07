@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
@@ -33,7 +34,8 @@ DEFAULTS.update(parameter_policy="strict")
 LOG_COLUMNS = ("id", "key_id", "model", "provider", "created_ts", "started_ts", "finished_ts",
                "status", "http_status", "error_code", "duration_ms", "input_bytes", "output_bytes",
                "prompt_tokens", "completion_tokens", "cost_usd", "pricing_model", "pricing_fetched_ts", "cached_tokens", "cache_write_tokens", "reasoning_tokens",
-               "protocol", "question_count", "calls_started", "calls_completed", "billing_complete")
+               "protocol", "question_count", "calls_started", "calls_completed", "billing_complete",
+               "finish_reason", "cache_discount")
 LOG_COLUMNS += TIMING_COLUMNS + LEASE_COLUMNS + PROFILE_COLUMNS
 
 
@@ -68,10 +70,13 @@ class Store:
               duration_ms integer, input_bytes integer, output_bytes integer, prompt_tokens integer,
               completion_tokens integer);
             create index if not exists requests_time on requests(created_ts);
+            create table if not exists usage_archive (
+              key_id text not null, day text not null, cost_usd real not null, primary key (key_id, day));
         """)
         columns={row[1] for row in self.db.execute('pragma table_info(requests)')}
         for name,kind in (('cost_usd','real'),('pricing_model','text'),('pricing_fetched_ts','real'),('client_request_id','text'),('request_digest','text'),('cached_tokens','integer'),('cache_write_tokens','integer'),('reasoning_tokens','integer'),
                           ('protocol','text'),('question_count','integer'),('calls_started','integer'),('calls_completed','integer'),('billing_complete','integer'),
+                          ('finish_reason','text'),('cache_discount','real'),
                           *((name,'integer') for name in TIMING_COLUMNS + LEASE_COLUMNS),
                           *((name,'text') for name in PROFILE_COLUMNS)):
             if name not in columns:self.db.execute(f'alter table requests add column {name} {kind}')
@@ -195,12 +200,39 @@ class Store:
             return [dict(r) for r in self.db.execute(query, (*args, min(10000, int(limit))))]
 
     def prune(self, all_finished=False):
+        if all_finished:
+            where, args = "status not in ('queued','running')", ()
+        else:
+            where, args = "created_ts<? and status not in ('queued','running')", (time.time()-self.get("retention_days")*86400,)
         with self.lock:
-            if all_finished:
-                self.db.execute("delete from requests where status not in ('queued','running')")
-            else:
-                self.db.execute("delete from requests where created_ts<? and status not in ('queued','running')", (time.time()-self.get("retention_days")*86400,))
-            self.db.commit()
+            try:
+                # D-55: receipts leave, their spend stays. One UTC-day cost total per key survives
+                # retention and clear-history, so /api/v1/key usage stays lifetime like OpenRouter.
+                self.db.execute("insert into usage_archive (key_id,day,cost_usd) select key_id,"
+                    "strftime('%Y-%m-%d',created_ts,'unixepoch'),sum(cost_usd) from requests where "+where+
+                    " and key_id is not null and cost_usd is not null group by 1,2"
+                    " on conflict(key_id,day) do update set cost_usd=cost_usd+excluded.cost_usd", args)
+                self.db.execute("delete from requests where "+where, args)
+                self.db.commit()
+            except Exception:
+                self.db.rollback()
+                raise
+
+    def key_usage(self, kid, now=None):
+        """Lifetime and current UTC day / week (Monday) / month spend for one key, in USD."""
+        midnight = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc).replace(
+            hour=0, minute=0, second=0, microsecond=0)
+        starts = {"usage": None, "usage_daily": midnight, "usage_weekly": midnight-timedelta(days=midnight.weekday()),
+                  "usage_monthly": midnight.replace(day=1)}
+        result = {}
+        with self.lock:
+            for name, start in starts.items():
+                live = self.db.execute("select coalesce(sum(cost_usd),0) from requests where key_id=? and created_ts>=?",
+                                       (kid, start.timestamp() if start else -1e300)).fetchone()[0]
+                kept = self.db.execute("select coalesce(sum(cost_usd),0) from usage_archive where key_id=? and day>=?",
+                                       (kid, start.strftime("%Y-%m-%d") if start else "")).fetchone()[0]
+                result[name] = round(float(live)+float(kept), 12)
+        return result
 
     def export(self, path, **filters):
         with Path(path).open("w", newline="", encoding="utf-8-sig") as stream:

@@ -19,7 +19,7 @@ from .schema_guard import validate_instances
 from .execution_budget import Budget, scope, timed
 
 from . import __version__, providers
-from .contract import validate, for_model, heal_json, provider_allows, PROVIDER_NAMES
+from .contract import validate, for_model, heal_json, provider_allows, PROVIDER_NAMES, PROVIDER_SLUGS
 from .errors import BridgeError
 from .limits import MAX_REQUEST_BYTES
 from .pricing import Catalog, combine_usage
@@ -62,6 +62,7 @@ class Task:
     deadline: float | None = None
     protocol: str = "chat"
     usage: dict | None = None
+    cache_discount: float | None = None
     calls_started: int = 0
     calls_completed: int = 0
     budget: Budget | None = None
@@ -409,8 +410,9 @@ class Runtime:
         if len(result)==4 and result[3]!=spec.model['native']:
             # Never price a silently substituted model using the requested model's rates.
             raise BridgeError(502,'model_mismatch','CLI 使用的模型與請求不同；此呼叫用量尚未完成核對。')
-        usage=quote.usage(usage)
+        usage,discount=quote.bill(usage,at=task.created)
         task.usage=combine_usage(task.usage,usage)
+        if discount is not None:task.cache_discount=round((task.cache_discount or 0)+discount,12)
         task.calls_completed+=1
         # Save known usage before validating content, cancellation, or later questions.
         self.store.update_request(task.id,prompt_tokens=task.usage['prompt_tokens'],completion_tokens=task.usage['completion_tokens'],
@@ -418,7 +420,7 @@ class Runtime:
             cached_tokens=task.usage.get('prompt_tokens_details',{}).get('cached_tokens'),
             cache_write_tokens=task.usage.get('prompt_tokens_details',{}).get('cache_write_tokens'),
             reasoning_tokens=task.usage.get('completion_tokens_details',{}).get('reasoning_tokens'),
-            calls_completed=task.calls_completed,billing_complete=1)
+            cache_discount=task.cache_discount,calls_completed=task.calls_completed,billing_complete=1)
         self.check_execution(task,deadline)
         if not isinstance(text,str): raise BridgeError(502,"invalid_provider_response","模型未返回文字內容。")
         return text,task.usage,finish
@@ -488,7 +490,8 @@ class Runtime:
                 cost_usd=usage['cost'],pricing_model=quote.model,pricing_fetched_ts=quote.fetched_at,
                 cached_tokens=usage.get('prompt_tokens_details',{}).get('cached_tokens'),
                 cache_write_tokens=usage.get('prompt_tokens_details',{}).get('cache_write_tokens'),
-                reasoning_tokens=usage.get('completion_tokens_details',{}).get('reasoning_tokens'))
+                reasoning_tokens=usage.get('completion_tokens_details',{}).get('reasoning_tokens'),
+                cache_discount=task.cache_discount,finish_reason=finish if not isinstance(spec,DecisionSpec) else 'stop')
         except BridgeError as error:
             if generation is not None and not getattr(error,'observed',False): self.models.observe(spec.model,task.protocol,generation,error,key_profile=task.key_profile)
             task.error=BridgeError(error.status,error.category,error.message,error.parameter)
@@ -545,11 +548,15 @@ class Runtime:
         if path=='/api/v1/tools':
             return {'data':[]}  # No server tools yet; see docs/OPENROUTER-GAP.md.
         if path=='/api/v1/key':
-            with self.store.lock:
-                spent=self.store.db.execute('select coalesce(sum(cost_usd),0) from requests where key_id=?',(caller['id'],)).fetchone()[0]
+            # OpenRouter's key object (D-55). Bridge has no credit limit, budget, BYOK or workspace.
+            usage=self.store.key_usage(caller['id'])
             return {'data':{'label':caller['label'],'limit':None,'limit_remaining':None,'limit_reset':None,
-                            'usage':float(spent),'is_free_tier':False,'is_provisioning_key':False,
-                            'rate_limit':{'requests':caller['rpm'],'interval':'60s'}}}
+                **usage,'byok_usage':0,'byok_usage_daily':0,'byok_usage_weekly':0,'byok_usage_monthly':0,
+                'include_byok_in_limit':False,'is_free_tier':False,'is_management_key':False,'is_provisioning_key':False,
+                'budgets':[],'effective_budget':None,'expires_at':None,'creator_user_id':None,'organization_id':None,
+                'workspace_id':None,'allowed_data_regions':['global'],
+                'free_model_daily_requests':{'used':0,'limit':0,'remaining':0},
+                'rate_limit':{'requests':caller['rpm'],'interval':'60s','note':'This field is deprecated and safe to ignore.'}}}
         if path=='/api/v1/generation':
             values=urllib.parse.parse_qs(query,max_num_fields=4)
             ident=(values.get('id') or [''])[0]
@@ -559,21 +566,39 @@ class Runtime:
             if row is None:raise BridgeError(404,'not_found','找不到 generation。')
             def iso(value):
                 return None if value is None else time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(value))
-            return {'data':{'id':ident,'model':row['model'],'provider_name':PROVIDER_NAMES.get(row['provider']),
-                'created_at':iso(row['created_ts']),'status':row['status'],'total_cost':row['cost_usd'],'is_byok':False,
+            # Every field OpenRouter documents as required; null or zero where the CLI has no such data.
+            return {'data':{'id':ident,'upstream_id':None,'request_id':None,'total_cost':row['cost_usd'],
+                'cache_discount':row['cache_discount'],'upstream_inference_cost':None,
+                'created_at':iso(row['created_ts']),'model':row['model'],'app_id':None,'streamed':False,
+                'cancelled':row['status']=='cancelled','provider_name':PROVIDER_NAMES.get(row['provider']),
+                'latency':row['duration_ms'],'moderation_latency':None,
+                'generation_time':row['inference_ms'] if row['inference_ms'] is not None else row['duration_ms'],
+                'finish_reason':row['finish_reason'],'native_finish_reason':row['finish_reason'],'service_tier':None,
                 'tokens_prompt':row['prompt_tokens'],'tokens_completion':row['completion_tokens'],
                 'native_tokens_prompt':row['prompt_tokens'],'native_tokens_completion':row['completion_tokens'],
-                'native_tokens_cached':row['cached_tokens'],'native_tokens_reasoning':row['reasoning_tokens'],
-                'generation_time':row['duration_ms'],'cancelled':row['status']=='cancelled','streamed':False,
-                'origin':None,'usage':row['cost_usd']}}
+                'native_tokens_completion_images':None,'native_tokens_reasoning':row['reasoning_tokens'],
+                'native_tokens_cached':row['cached_tokens'],'num_media_prompt':None,'num_input_audio_prompt':0,
+                'num_media_completion':0,'num_search_results':0,'num_fetches':0,'web_search_engine':None,
+                'origin':'','usage':row['cost_usd'],'is_byok':False,'external_user':None,
+                'api_type':'completions' if row['protocol']!='decisions' else None,'preset_id':None,'router':None,
+                'provider_responses':None,'user_agent':None,'http_referer':None,'data_region':'global',
+                'workspace_id':None,'session_id':None,'response_cache_source_id':None,'billed_duration_ms':None}}
         match=ENDPOINTS_PATH.fullmatch(path)
         model=next((m for m in self.models.models(caller,self.pricing)['data'] if match and m['id']==match[1]+'/'+match[2]),None)
         if model is None:raise BridgeError(404,'not_found','找不到模型。')
+        provider=model['owned_by']
+        # pricing is the model's OpenRouter list price plus OpenRouter's per-endpoint discount field.
+        pricing=None if model['pricing'] is None else {**model['pricing'],'discount':0}
         return {'data':{'id':model['id'],'name':model['name'],'created':model['created'],'description':model['description'],
             'architecture':model['architecture'],'endpoints':[{'name':model['provider_name']+' | '+model['id'],
-                'provider_name':model['provider_name'],'context_length':model['context_length'],'pricing':model['pricing'],
-                'quantization':'unknown','max_completion_tokens':None,'max_prompt_tokens':None,
-                'supported_parameters':model['supported_parameters'],'status':0,'uptime_last_30m':None}]}}
+                'model_id':model['id'],'model_name':model['name'],'provider_name':model['provider_name'],
+                'tag':PROVIDER_SLUGS[provider],'context_length':model['context_length'],'pricing':pricing,
+                'service_tier':None,'quantization':'unknown','max_completion_tokens':None,'max_prompt_tokens':None,
+                'supported_parameters':model['supported_parameters'],
+                'supports_tool_choice':{'none':True,'auto':True,'required':True,'function':True},
+                'status':0,'uptime_last_30m':None,'uptime_last_5m':None,'uptime_last_1d':None,
+                'supports_implicit_caching':True,'native_tools':{},'supports_diarization':False,
+                'latency_last_30m':None,'throughput_last_30m':None}]}}
 
     def cleanup(self):
         for rid,task in list(self.tasks.items()):

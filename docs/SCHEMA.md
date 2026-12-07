@@ -109,6 +109,8 @@ profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（
 | inference_profile | TEXT | 固定 allowlist：standard／codex-chat-minimal-v1；所選執行模式，舊列或自訂 runner 未觀測為 null，不存 caller／CLI config。 |
 | profile_reason | TEXT | 固定路由原因：verified、request_standard、model_unverified、platform_unverified、cli_unverified、catalog_unavailable、provider_standard、pool_standard；舊列 null。 |
 | total_ms | INTEGER | 從受理保留名額到終態的 monotonic 耗時；舊列或未觀測時 null |
+| finish_reason | TEXT | D-55：成功終態的 finish_reason（stop／length／content_filter／tool_calls；Decisions 為 stop）；失敗或舊列 null |
+| cache_discount | REAL | D-55：快取價目相對一般輸入價目省下的 USD（快取寫入較貴時為負）；無快取 token 或舊列 null |
 | client_request_id | TEXT | 選用 UUID request 識別碼，用於去重／receipt；不納入一般 CSV |
 | request_digest | TEXT | 帶 key id 的 canonical JSON SHA256，僅檢查識別碼內容衝突；不存原文、不納入 CSV |
 
@@ -116,12 +118,22 @@ profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（
 
 `LOG_COLUMNS` 是一般寫入／更新／管理讀取／CSV 的 allowlist：上表除 client_request_id、request_digest 的欄位。只有專用 request_identity 路徑可寫入兩個內部去重欄位。管理匯出用 UTF-8 BOM，對 `= + - @` 開頭字串前置單引號避免 CSV formula injection。最多 10,000 列，UI 最多 500 列；clear 保留 queued／running。
 
+### usage_archive
+
+D-55：`GET /api/v1/key` 的終身用量來源之一。收據依 `retention_days` 刪除或管理介面清除時，先在同一交易把被刪列的 `cost_usd` 依 `key_id`＋`created_ts` 的 UTC 日加總寫入，再刪收據；查詢用量時與現存 requests 相加。只有金額，沒有 token、模型、內容或請求 id；撤銷與輪替都不刪。
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| key_id | TEXT | 主鍵之一；收據的 key_id |
+| day | TEXT | 主鍵之一；UTC 日 `YYYY-MM-DD` |
+| cost_usd | REAL | 該日已刪收據的牌價成本合計 |
+
 ## 非 SQLite 狀態
 
 | 位置 | 內容／生命週期 |
 |---|---|
 | RAM tasks | 原始請求、結果、取消旗標及 rate window；結果最多約 10 分鐘，重啟不可恢復 |
-| openrouter-pricing.json | 公開模型牌價、來源與 fetched_at；TTL 900 秒；沒有推論內容 |
+| openrouter-pricing.json | 公開模型牌價、來源與 fetched_at；`models` 為計費用價目，`listings` 為模型列表原樣價目（D-55，舊檔沒有時下次列模型即刷新）；TTL 900 秒；沒有推論內容 |
 | 配對 DPAPI 檔 | DEVICE_KEY，綁定目前 Windows 使用者；不是 client KEY；不入 repo 或安裝包 |
 | windows-control.dpapi | 本次啟動的管理 owner 憑證；不在報告中輸出 token／fragment URL |
 | windows-profile.json | 安裝根綁定既有 data-dir，避免更新改用另一 profile |
@@ -136,7 +148,7 @@ profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（
 
 啟動將 queued／running 設為 interrupted／503／process_restarted；原文不在磁碟，不能重播。更新使用 SQLite backup 並記 schema digest；recover 只允許原版本、相同 pack id／schema，不覆蓋新資料。手動備份不可只在運作時複製 sqlite 而漏 WAL；應停止此 profile 或使用 SQLite backup API。
 
-刪紀錄不刪裝置身分或 KEY。撤銷不清理歷史計量。遺失完整 client KEY 需輪替；換 Windows 使用者／重灌即使保留 SQLite，仍須授權恢復 DPAPI／配對。見 [裝置生命週期](DEVICE-IDENTITY.md)。
+刪紀錄不刪裝置身分或 KEY，花費先彙總進 usage_archive。撤銷不清理歷史計量。遺失完整 client KEY 需輪替；換 Windows 使用者／重灌即使保留 SQLite，仍須授權恢復 DPAPI／配對。見 [裝置生命週期](DEVICE-IDENTITY.md)。
 
 ## Windows onboarding 檔案（0.8.0 候選）
 

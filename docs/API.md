@@ -12,10 +12,10 @@ Base URL `https://<自己的-worker>.<自己的-subdomain>.workers.dev/api/v1`�
 
 | 方法／路徑 | 成功與責任 |
 |---|---|
-| GET `/api/v1/models`、`/v1/models` | 200 `{object:"list",data:[...]}`，依 KEY provider scope／CLI 狀態篩選登錄及發現模型。R-33 起每筆另有 `provider_name`、`architecture`、`pricing`（只取已快取的 OpenRouter 公開牌價，未載入時 null）、`context_length:null`、`supported_parameters`；不是訂閱權限證明。 |
-| GET `/api/v1/models/{author}/{slug}/endpoints` | R-33：OpenRouter 形狀的單一 endpoint（每個模型只有一個執行來源）；找不到 404。 |
-| GET `/api/v1/generation?id=gen-…` | R-33：同 KEY 的已知 metadata（model、provider_name、token、cached／reasoning、total_cost、generation_time、status）；不含內容。其他 KEY 或不存在 404，id 格式錯誤 400。 |
-| GET `/api/v1/key` | R-33：本 KEY 的 label、RPM 與保留期內的累計牌價成本 `usage`；`limit` 為 null（訂閱餘額不可查）。 |
+| GET `/api/v1/models`、`/v1/models` | 200 `{object:"list",data:[...]}`，依 KEY provider scope／CLI 狀態篩選登錄及發現模型。R-33 起每筆另有 `provider_name`、`architecture`、`pricing`、`context_length:null`、`supported_parameters`，D-55 起再補 `default_parameters`、`supported_voices`、`links.details`、`endpoints`。`pricing` 是對應 OpenRouter 模型的公開價目原樣（原始字串、`overrides` 分段與時段條件、web_search 等 Bridge 不計費的價目一併列出），快取逾 900 秒或從未載入時先刷新；刷新失敗回上次取得的值，從未取得為 null，60 秒內不重試。不是訂閱權限證明。 |
+| GET `/api/v1/models/{author}/{slug}/endpoints` | R-33：OpenRouter 形狀的單一 endpoint（每個模型只有一個執行來源），D-55 起含 OpenRouter 全部必填欄位；`pricing` 同模型列表再加 `discount:0`，`tag` 為 anthropic／openai，uptime／latency／throughput 無資料為 null；找不到 404。 |
+| GET `/api/v1/generation?id=gen-…` | R-33：同 KEY 的已知 metadata；D-55 起回 OpenRouter 全部必填欄位：`total_cost`／`usage`（牌價估值）、`cache_discount`（快取價目省下的 USD，快取寫入較貴時為負，無快取 token 為 null）、`finish_reason`／`native_finish_reason`、token 明細、`latency`（總耗時 ms）、`generation_time`（CLI 推論 ms）；Bridge 沒有的資料（upstream、app、BYOK、媒體／搜尋計數等）為 null 或 0。不含內容。收據依 `retention_days` 刪除後 404；其他 KEY 或不存在 404，id 格式錯誤 400。 |
+| GET `/api/v1/key` | R-33／D-55：OpenRouter 全部必填欄位。`usage` 為本 KEY 終身累計牌價成本，`usage_daily`／`usage_weekly`（週一起）／`usage_monthly` 依 UTC 計；刪除或清除收據不減少。輪替後的新 KEY 從 0 起算（與 OpenRouter 新 key 相同）。`limit`／`limit_remaining`／`limit_reset`／`effective_budget` 為 null、`budgets` 空、BYOK 用量 0（訂閱餘額不可查）；`rate_limit` 回本 KEY RPM。 |
 | GET `/api/v1/tools` | R-33：Bridge 提供的 server tools，目前空清單（D-53）。 |
 | GET `/bridge/v1/model-capabilities` | scope 下的模型、native id、availability／checked_at／expires_at 與 Decisions 驗證證據；不推論。 |
 | POST `/bridge/v1/models/refresh` | 空 object 更新能力資料，不推論；短時間重複刷新合併，參見下方快取規則。 |

@@ -2,12 +2,20 @@
 
 ## [Unreleased]
 
+- Windows 0.9.9：以 core 0.9.22 重新打包 Windows internal 安裝器，帶入 OpenRouter 牌價與用量回傳對齊（D-55）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.8：以 core 0.9.21 重新打包 Windows internal 安裝器，帶入每把 KEY 的 CLI 隔離目錄（R-32／D-54）。安裝器更新不部署 Worker，沿用原 URL／device／KEY；升級後既有 KEY 須各自登入一次 Codex、Claude 須貼上長效 token。
 - Windows 0.9.7：以 core 0.9.20 重新打包 Windows internal 安裝器，帶入 OpenRouter 參數相容（D-51～D-53）。安裝器更新不部署 Worker；新 GET 路徑與回應 header 經公開 HTTPS 需擁有者把原 Worker 更新到 0.9.7-relay。
 - Windows 0.9.5：以 core 0.9.18 重新打包 Windows internal 安裝器，帶入 D-50 圖片／請求上限照上游（請求 32 MiB、Claude 每張 10 MB、Codex 不另設、取消工具模式 8 張）。
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.22] - 2026-12-07
+
+- OpenRouter 牌價與用量回傳對齊（D-55）：`/api/v1/models` 與模型 endpoints 的 `pricing` 改回 OpenRouter 公開目錄原樣（原始價格字串、分段價 `overrides`、條件欄位與其他公開價目），快取過期或從未載入時會先刷新，失敗保留上次取得的值並 60 秒後再試。
+- 計費的分段價改照 OpenRouter 規則：`min_prompt_tokens` 為「大於」門檻才套用（原為大於或等於），多筆符合時保留原順序、後者覆蓋，並支援 `utc_days`／`utc_start`／`utc_end` 時段條件；無法辨識的條件使該模型視為無牌價、不推論。
+- `GET /api/v1/key` 的 `usage` 改為終身累計，新增 `usage_daily`／`usage_weekly`／`usage_monthly` 與 OpenRouter 其他必填欄位；收據依保留期刪除或清除紀錄時，花費先彙總到新表 `usage_archive`（每把 KEY 每 UTC 日一列）。
+- `GET /api/v1/generation` 補齊 OpenRouter 必填欄位，含 `finish_reason`、`cache_discount`；`requests` 新增 `finish_reason`、`cache_discount` 欄位。模型列表與 endpoints 補齊 OpenRouter 必填欄位。
 
 ## [0.9.21] - 2026-12-07
 

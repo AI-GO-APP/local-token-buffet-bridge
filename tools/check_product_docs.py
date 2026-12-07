@@ -35,7 +35,7 @@ def check(root=ROOT):
     with tempfile.TemporaryDirectory(prefix='bridge-doc-schema-') as tmp:
         store = Store(tmp, startup=False)
         try:
-            fields = {row[1] for table in ('settings', 'api_keys', 'requests')
+            fields = {row[1] for table in ('settings', 'api_keys', 'requests', 'usage_archive')
                       for row in store.db.execute('pragma table_info(' + table + ')')}
         finally:
             store.close()
