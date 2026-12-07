@@ -30,7 +30,7 @@ def connection(tmp_path, listing, *, verify_thread=False):
 def test_current_catalog_disabled_on_ephemeral_thread_without_config_write(tmp_path, monkeypatch):
     personal = tmp_path / 'config.toml'
     personal.write_text('[features]\ngoals=true\n')
-    monkeypatch.setattr(providers, 'inference_status', lambda *_: {'ready': True})
+    monkeypatch.setattr(providers, 'inference_status', lambda *_,**__: {'ready': True})
     session = connection(tmp_path, {'data':[{'cwd':'CWD', 'errors':[], 'skills':[
         {'path':str(tmp_path / 'SKILL.md'), 'enabled':True}]}]}, verify_thread=True)
     assert session.sent['skills/list'] == session.sent['thread/start'] == session.sent['turn/start'] == 0
@@ -53,7 +53,7 @@ def test_current_catalog_disabled_on_ephemeral_thread_without_config_write(tmp_p
     {'data':[{'cwd':'CWD', 'errors':[], 'skills':[None]*513}]},
 ])
 def test_invalid_catalog_stops_before_thread_and_turn(tmp_path, monkeypatch, listing):
-    monkeypatch.setattr(providers, 'inference_status', lambda *_: {'ready':True})
+    monkeypatch.setattr(providers, 'inference_status', lambda *_,**__: {'ready':True})
     session = connection(tmp_path, listing)
     with pytest.raises(BridgeError) as error:
         providers.call_codex(spec_for('caller private text'), {'timeout_s':2},
@@ -104,7 +104,7 @@ def test_goals_override_is_child_only_and_preserves_personal_settings(tmp_path, 
 
 @pytest.mark.parametrize('cancelled', [False, True])
 def test_catalog_wait_obeys_request_deadline_and_cancellation(tmp_path, monkeypatch, cancelled):
-    monkeypatch.setattr(providers, 'inference_status', lambda *_: {'ready':True})
+    monkeypatch.setattr(providers, 'inference_status', lambda *_,**__: {'ready':True})
     script = SCRIPT.replace("if method == 'skills/list':", "if method == 'skills/list':\n        time.sleep(30)")
     cancel = threading.Event()
     session = CodexSession([sys.executable,'-u','-c',script],tmp_path,None,cancel,2)

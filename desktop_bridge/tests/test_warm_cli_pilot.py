@@ -13,6 +13,7 @@ from desktop_bridge import providers
 from desktop_bridge.codex_session import CodexSession
 from desktop_bridge.contract import Inference
 from desktop_bridge.errors import BridgeError
+from desktop_bridge.tests.isolation_helpers import isolated
 from tools.warm_cli_pool import SingleUsePool
 
 
@@ -89,12 +90,12 @@ def pool_fixture(**kwargs):
 
 
 def spec_for(text, model='synthetic-model-a', system='synthetic system'):
-    return Inference({'provider':'codex','native':model,'id':'synthetic'},
-        [{'role':'user','parts':[{'type':'text','text':text}]}], system, None, 'text', None)
+    return isolated(Inference({'provider':'codex','native':model,'id':'synthetic'},
+        [{'role':'user','parts':[{'type':'text','text':text}]}], system, None, 'text', None))
 
 
 def test_100_pairs_cross_key_model_system_never_share_process_or_usage(monkeypatch):
-    monkeypatch.setattr(providers, 'inference_status', lambda *_: {'ready':True})
+    monkeypatch.setattr(providers, 'inference_status', lambda *_,**__: {'ready':True})
     with pool_fixture(target=3, limit=8) as (pool, resources):
         processes = set(); lock = threading.Lock()
         def call(index):
@@ -121,7 +122,7 @@ def test_100_pairs_cross_key_model_system_never_share_process_or_usage(monkeypat
 
 
 def test_cancel_one_lease_does_not_cancel_another_and_never_replays(monkeypatch):
-    monkeypatch.setattr(providers, 'inference_status', lambda *_: {'ready':True})
+    monkeypatch.setattr(providers, 'inference_status', lambda *_,**__: {'ready':True})
     with pool_fixture(target=2, limit=2) as (pool, resources):
         wait_for(lambda: pool.snapshot()['idle'] == 2)
         cancel = threading.Event()
@@ -144,7 +145,7 @@ def test_cancel_one_lease_does_not_cancel_another_and_never_replays(monkeypatch)
 
 @pytest.mark.parametrize('text,category', [('__CRASH__','provider_error'), ('__WAIT__','timeout')])
 def test_post_start_failure_has_no_automatic_retry(monkeypatch,text,category):
-    monkeypatch.setattr(providers, 'inference_status', lambda *_: {'ready':True})
+    monkeypatch.setattr(providers, 'inference_status', lambda *_,**__: {'ready':True})
     with pool_fixture(target=0, limit=1) as (pool, resources):
         with pytest.raises(BridgeError) as error:
             with pool.lease(threading.Event(), time.monotonic()+5) as resource:
@@ -220,7 +221,7 @@ def test_generation_change_during_auth_check_rejects_before_thread(monkeypatch):
     with pool_fixture(target=0, limit=1) as (pool, _):
         with pool.lease(threading.Event(), time.monotonic()+5) as resource:
             resource.session.generation = 'old'
-            monkeypatch.setattr(providers, 'inference_status', lambda *_: {'ready':True})
+            monkeypatch.setattr(providers, 'inference_status', lambda *_,**__: {'ready':True})
             monkeypatch.setattr(providers, 'auth_generation', lambda *_:'new')
             with pytest.raises(BridgeError) as error:
                 providers.call_codex(spec_for('synthetic'), {'timeout_s':5}, threading.Event(),
@@ -233,7 +234,7 @@ def test_foreign_thread_event_is_rejected_and_not_replayed(monkeypatch):
     with tempfile.TemporaryDirectory() as cwd:
         session = CodexSession([sys.executable,'-u','-c',SCRIPT.replace(
             "'threadId':str(os.getpid())", "'threadId':'foreign-thread'" )],cwd,None,threading.Event(),3)
-        monkeypatch.setattr(providers, 'inference_status', lambda *_: {'ready':True})
+        monkeypatch.setattr(providers, 'inference_status', lambda *_,**__: {'ready':True})
         with pytest.raises(BridgeError) as error:
             providers.call_codex(spec_for('synthetic'), {'timeout_s':3}, threading.Event(),cwd,session=session)
         assert error.value.category == 'session_isolation'
@@ -295,7 +296,7 @@ def test_multiquestion_runtime_receipts_preserve_known_usage_across_fresh_leases
     import uuid
     from desktop_bridge.service import Runtime
     from desktop_bridge.store import Store
-    monkeypatch.setattr(providers, 'inference_status', lambda *_: {'ready':True})
+    monkeypatch.setattr(providers, 'inference_status', lambda *_,**__: {'ready':True})
     if crash_second:
         monkeypatch.setattr(sys.modules[__name__], 'SCRIPT', SCRIPT.replace(
             "if 'probabilities' in schema:", "if 'probabilities' in schema: sys.exit(1)\n        if 'probabilities' in schema:"))
@@ -439,47 +440,48 @@ def test_cold_provider_evicts_idle_without_exceeding_shared_budget(monkeypatch):
         assert pool.snapshot()['peak']==1
 
 
-def test_runtime_real_infer_path_records_warm_chat_and_each_decision(tmp_path,monkeypatch):
+def test_runtime_real_infer_path_runs_cold_inside_key_profile_and_never_prewarms(tmp_path,monkeypatch):
+    # Per-key CLI profiles: a prewarmed CLI would start before the caller key is
+    # known, so a stored resident setting is not applied and every Codex root is
+    # created for, and leased only by, the caller key's own profile.
     import json
     import uuid
     from desktop_bridge.service import Runtime
     from desktop_bridge.store import Store
     monkeypatch.setattr('desktop_bridge.service.sys.platform','darwin')
-    monkeypatch.setattr(providers,'inference_status',lambda *_:{'ready':True})
+    monkeypatch.setattr(providers,'inference_status',lambda *_,**__:{'ready':True})
     monkeypatch.setattr('desktop_bridge.inference_profile.availability',lambda *_:'cli_unverified')
-    resources=[]
-    def resource(settings,cancel,deadline):
-        value=FakeResource(cancel,deadline);resources.append(value);return value
+    resources=[];owners=[]
+    def resource(settings,cancel,deadline,home=None):
+        owners.append(home);value=FakeResource(cancel,deadline);resources.append(value);return value
     monkeypatch.setattr('desktop_bridge.warm_runtime.CodexResource',resource)
     store=Store(tmp_path);store.set('inference_resident',2)
     store.set('inference_workers',2);store.set('inference_pending',2)
     kid,key=store.create_key('synthetic');caller=store.authenticate(key)
     rt=Runtime(store)
     try:
+        time.sleep(.2)
+        snapshot=rt.cli_pool.snapshot()
+        assert snapshot['resident_target']==0 and snapshot['idle']==0 and not resources
+        assert rt.capacity()['warm_supported_providers']==[]
         bodies=[('chat',{'model':'openai/gpt-6-astra','messages':[{'role':'user','content':'unique-marker'}]}),
                 ('decisions',{'model':'openai/gpt-6-astra','state':'synthetic',
                  'questions':{n:{'type':'noul','instructions':'Synthetic?'} for n in ('a','b')}})]
         for protocol,body in bodies:
-            wait_for(lambda:rt.cli_pool.snapshot()['idle']==2)
             rid=str(uuid.uuid4());task=rt.submit(body,caller,20,rid,protocol=protocol)
             assert task.done.wait(5)
             assert task.error is None, task.error.category if task.error else None
             receipt=rt.receipt(rid,caller)
             expected=1 if protocol=='chat' else 2
-            assert receipt['execution']=={'warm_hits':expected,'cold_starts':0,
+            assert receipt['execution']=={'warm_hits':0,'cold_starts':expected,
                 'inference_profile':'standard','profile_reason':'model_unverified' if protocol == 'chat' else 'request_standard'}
             assert receipt['billing_status']=={'complete':True,'calls_started':expected,'calls_completed':expected}
-        assert sum(r.session.sent['turn/start'] for r in resources)==3
-        assert all(r.session.sent['turn/start']<=1 for r in resources)
+        assert len(resources)==3 and all(r.session.sent['turn/start']==1 for r in resources)
+        assert owners==[store.key_profile(caller['profile_id'])]*3
         store.set('accepting',False)
+        with pytest.raises(ValueError):rt.configure_capacity(2,2,1)
         rt.configure_capacity(2,2,0)
-        wait_for(lambda:rt.cli_pool.snapshot()['total']==0)
-        store.set('accepting',True)
-        wait_for(lambda:not rt.cli_pool.paused)
-        task=rt.submit(bodies[0][1],caller,20,str(uuid.uuid4()))
-        assert task.done.wait(5) and task.error is None
         row=store.request(task.id,kid)
-        assert row['warm_hits']==0 and row['cold_starts']==1
         assert rt.cli_pool.snapshot()['peak']<=2
         assert 'unique-marker' not in json.dumps(row)
     finally:

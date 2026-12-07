@@ -92,6 +92,15 @@ Worker 同步等待上限約 90 秒，SDK 建議 timeout 95–100 秒、停用�
 
 `GET /manage/state`、`/manage/logs`、`/manage/export`、`/manage/handoff`；POST `/manage/keys/create|rotate|revoke`、`/manage/accepting`、`/manage/auth`、`/manage/settings`、`/manage/pair`、`/manage/logs/clear`、`/manage/test-connection`、`/manage/tunnel/start|stop`、`/manage/shutdown`。只允許本機管理 token；Windows 包另加 `/manage/windows-update/*`。這些不是外部 OpenRouter 契約，不能轉到 Worker 或用 client KEY 呼叫。
 
+R-32／D-54 每把 KEY 隔離目錄另加：
+
+| 路由 | 請求／回傳 |
+|---|---|
+| POST `/manage/claude-token` | body 只能是 `{"token":"..."}`（20–1024 字、不含空白）保存共用 Claude 長效 token，或 `{"clear":true}` 刪除；完成後重新檢查登入。token 不回傳、不寫 log。 |
+| POST `/manage/keys/codex-login` | `{"id":"<key id>"}`；KEY 須有效且 providers 含 codex。在這把 KEY 的目錄開啟官方 `codex login` 終端機，由擁有者完成；不讀、不複製擁有者自己的 Codex 登入。 |
+
+`GET /manage/state` 的 `auth.claude` 多 `token_set`（boolean，只表示有無保存），`auth.codex` 多 `keys:{<key id>:boolean}`（各 KEY 是否已在自己的目錄登入）；Codex `ready` 只在每把含 codex 的有效 KEY 都已登入時為 true。推論錯誤新增 503 `profile_isolation`（找不到 KEY 的隔離目錄）與 503 `session_isolation`（KEY 的 `CODEX_HOME` 出現 AGENTS.md／AGENTS.override.md），都在啟動 CLI 前回傳、不計 calls_started。`/manage/settings` 的 `inference_resident` 只接受 0（常駐預熱停用），`capacity.warm_supported_providers` 為 `[]`。設定精靈 `login` 的 codex 需先建立精靈 KEY 並在其目錄登入，claude 改開 `claude setup-token`；新增 action `claude-token`（body 只能是 `{"token"}`）保存同一共用 token。
+
 Windows 0.8.0 候選另加 `state.windows_onboarding` 及 POST `/manage/windows-onboarding/<action>`：
 
 | action | 請求／回傳 |

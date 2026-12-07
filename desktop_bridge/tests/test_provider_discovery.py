@@ -9,6 +9,7 @@ from desktop_bridge.contract import Inference
 from desktop_bridge.errors import BridgeError
 from desktop_bridge.store import Store
 from desktop_bridge.tests.conftest import REAL_MODEL_SNAPSHOT, REAL_AUTH_GENERATION
+from desktop_bridge.tests.isolation_helpers import isolated
 
 
 def test_codex_discovery_handshake_pagination_never_starts_a_thread(tmp_path,monkeypatch):
@@ -53,7 +54,7 @@ def test_claude_actual_model_is_checked_before_pricing(tmp_path,monkeypatch,actu
     monkeypatch.setattr(providers,'executable',lambda *_:'test-cli')
     monkeypatch.setattr(providers,'Child',lambda *_:SimpleNamespace(proc=SimpleNamespace(returncode=0),
                                                                    communicate=lambda *_:raw,close=lambda:None))
-    spec=Inference({'provider':'claude','native':'expected','id':'alias'},[{'role':'user','parts':[{'type':'text','text':'synthetic'}]}],'',None,'text',None)
+    spec=isolated(Inference({'provider':'claude','native':'expected','id':'alias'},[{'role':'user','parts':[{'type':'text','text':'synthetic'}]}],'',None,'text',None))
     if actual=='expected':
         assert providers.call_claude(spec,{'timeout_s':1},None,tmp_path)[3]=='expected'
     else:

@@ -91,7 +91,7 @@ def wait_job(wizard):
 
 def test_mac_setup_retains_key_proof_consent_and_completion_across_update(wizard, monkeypatch):
     from desktop_bridge import windows_onboarding as shared
-    monkeypatch.setattr(shared.providers, 'status', lambda *_: {'ready': True})
+    monkeypatch.setattr(shared.providers, 'status', lambda *_, **__: {'ready': True})
     monkeypatch.setattr(shared, 'verify', lambda *_: {'success': True, 'http_status': 200, 'cost_usd': .01, 'code': 'ok'})
     wizard.store.set('public_url', 'https://synthetic.workers.dev')
     kid, key = wizard.store.create_key('existing owner key')
@@ -115,9 +115,11 @@ def test_mac_setup_retains_key_proof_consent_and_completion_across_update(wizard
 
 def test_mac_setup_open_and_prompt_do_not_deploy_or_change_login(wizard, monkeypatch):
     from desktop_bridge import macos_onboarding as mac
-    monkeypatch.setattr(mac.providers, 'status', lambda *_: {'ready': True})
+    monkeypatch.setattr(mac.providers, 'status', lambda *_, **__: {'ready': True})
     monkeypatch.setattr(mac.subprocess, 'run', lambda *_a, **_k: pytest.fail('ready login must not open Terminal'))
-    wizard.login('codex'); wizard.login('claude')
+    # Per-key CLI profiles: Codex signs in inside the wizard key's profile, so it waits for that key.
+    with pytest.raises(ValueError): wizard.login('codex')
+    wizard.login('claude')
     prompt = wizard.prompt()['prompt']
     assert 'macOS' in prompt and 'byo_setup.py' in prompt
     assert str(wizard.store.directory) in prompt and 'aigo-bridge.exe' not in prompt
@@ -183,3 +185,24 @@ def test_mac_update_failure_restores_manifest_and_restarts_original(tmp_path, mo
     assert actions == ['stop', 'stop', 'start']
     receipt = json.loads((root / 'macos-update.json').read_text())
     assert receipt['status'] == 'failed' and receipt['recovered']
+
+
+def test_wizard_codex_login_uses_the_wizard_key_profile_and_claude_token_is_pasted(wizard, monkeypatch):
+    from desktop_bridge import windows_onboarding as shared
+    saved, opened, consoles = [], [], []
+    monkeypatch.setattr(shared, 'cloud_accounts', lambda *_: [])
+    monkeypatch.setattr(shared.secret, 'save_named', lambda d, name, value: saved.append(value))
+    monkeypatch.setattr(shared.providers, 'status', lambda *_, **__: {'ready': False})
+    monkeypatch.setattr(shared.providers, 'executable', lambda *_: 'claude-cli')
+    monkeypatch.setattr(shared.providers, 'open_codex_login', lambda s, profile: opened.append(profile.profile_id))
+    monkeypatch.setattr(wizard, 'open_console', lambda name, command, env: consoles.append(command))
+    wizard.login('claude')
+    assert consoles == [['claude-cli', 'setup-token']]
+    with pytest.raises(ValueError): wizard.login('codex')
+    kid, _ = wizard.store.create_key('wizard')
+    value = wizard.load(); value['key_id'] = kid; wizard.save(value)
+    wizard.login('codex')
+    assert opened == [next(k['profile_id'] for k in wizard.store.keys() if k['id'] == kid)]
+    wizard.action('claude-token', {'token': ' sk-ant-oat01-' + 'x' * 40 + ' '}); wait_job(wizard)
+    assert saved == ['sk-ant-oat01-' + 'x' * 40]
+    with pytest.raises(ValueError): wizard.action('claude-token', {'token': 'x' * 40, 'other': 1})

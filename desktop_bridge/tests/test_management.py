@@ -12,7 +12,7 @@ from desktop_bridge.store import Store
 
 @pytest.fixture
 def console(tmp_path, monkeypatch):
-    monkeypatch.setattr("desktop_bridge.management.providers.status", lambda p, s: {"ready": True})
+    monkeypatch.setattr("desktop_bridge.management.providers.status", lambda p, s, **k: {"ready": True})
     monkeypatch.setattr("desktop_bridge.management.startup_enabled", lambda *_: False)
     store = Store(tmp_path)
     runtime = Runtime(store, lambda *_: ("OK", {'prompt_tokens':1,'completion_tokens':1}, "stop"))
@@ -286,3 +286,39 @@ def test_probe_error_classification_is_sanitized(monkeypatch,status,body,expecte
     result=probe('https://bridge.example/api/v1','model','test-secret')
     assert result['code']==expected and not result['success']
     assert 'secret' not in json.dumps(result)
+
+
+def test_shared_claude_token_and_per_key_codex_login(console, monkeypatch):
+    manager, _ = console
+    saved, opened = [], []
+    monkeypatch.setattr("desktop_bridge.management.secret.save_named", lambda d, name, value: saved.append(value))
+    monkeypatch.setattr("desktop_bridge.management.secret.load_named", lambda d, name: saved[-1] if saved else "")
+    monkeypatch.setattr("desktop_bridge.management.providers.open_codex_login", lambda s, profile: opened.append(profile.profile_id))
+    assert request(manager, "/manage/claude-token", {"token": " sk-ant-oat01-" + "x" * 40 + " "})[0] == 200
+    assert saved == ["sk-ant-oat01-" + "x" * 40]
+    assert request(manager, "/manage/claude-token", {"token": "y" * 40, "extra": 1})[0] == 400
+    state = request(manager)[1]
+    assert state["auth"]["claude"]["token_set"] is True
+    assert "sk-ant" not in json.dumps(state)
+    codex_key = request(manager, "/manage/keys/create", {"label": "codex", "providers": ["codex"], "rpm": 10})[1]["id"]
+    claude_key = request(manager, "/manage/keys/create", {"label": "claude", "providers": ["claude"], "rpm": 10})[1]["id"]
+    assert request(manager, "/manage/keys/codex-login", {"id": codex_key})[0] == 200
+    assert opened == [next(k["profile_id"] for k in manager.store.keys() if k["id"] == codex_key)]
+    assert request(manager, "/manage/keys/codex-login", {"id": claude_key})[0] == 400
+    assert request(manager, "/manage/keys/codex-login", {"id": "../x"})[0] == 400
+
+
+def test_auth_status_never_reads_the_owner_cli_login(tmp_path, monkeypatch):
+    from desktop_bridge import management
+    seen = []
+    def status(provider, settings, **kwargs):
+        seen.append((provider, kwargs.get("key_profile")))
+        return {"ready": provider == "codex"}
+    monkeypatch.setattr(management.providers, "status", status)
+    store = Store(tmp_path)
+    try:
+        kid, _ = store.create_key("codex", ["codex"])
+        values = management.auth_status(store)
+        assert values["codex"] == {"provider": "codex", "ready": True, "keys": {kid: True}}
+        assert all(profile is not None for _, profile in seen)
+    finally: store.close()

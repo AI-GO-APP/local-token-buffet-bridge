@@ -62,6 +62,7 @@ class Inference:
     ignored: list = field(default_factory=list)
     healing: bool = False
     reasoning_exclude: bool = False
+    key_profile: object | None = None  # The caller key's isolated CLI profile, set at execution.
 
 
 class Fields:

@@ -6,19 +6,24 @@ import os
 from pathlib import Path
 import queue
 import re
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 import tomllib
 
+from . import secret
 from .errors import BridgeError
 from .process import Child, check_cancel
 from .execution_budget import current, check, timed, locked
 
 
-def environment():
+def environment(key_profile=None, provider=None):
+    """Allowlisted child environment. With a key profile, every per-user CLI
+    location points into that key's profile; the owner's own homes are never used."""
     allowed={'PATH','PATHEXT','SYSTEMROOT','WINDIR','COMSPEC','TEMP','TMP','USERPROFILE','HOME',
              'USER','APPDATA','LOCALAPPDATA','PROGRAMFILES','PROGRAMFILES(X86)','PROGRAMW6432',
              'COMMONPROGRAMFILES','COMMONPROGRAMFILES(X86)','OS','SYSTEMDRIVE',
@@ -26,7 +31,37 @@ def environment():
              'HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','NO_PROXY','LANG','LC_ALL','TERM'}
     env={name:value for name,value in os.environ.items() if name.upper() in allowed}
     env.update(NO_COLOR="1",CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",CLAUDE_CODE_SKIP_PROMPT_HISTORY="1",PYTHONIOENCODING='utf-8')
+    if key_profile is not None:
+        key_profile.ensure().apply(env)
+        if provider=="claude":
+            # The owner's own `claude setup-token`; shared by keys, never written into a profile.
+            try:token=secret.load_named(key_profile.directory,secret.CLAUDE_TOKEN)
+            except (OSError,ValueError):token=""  # Unreadable token: not ready, never a fallback login.
+            if token: env["CLAUDE_CODE_OAUTH_TOKEN"]=token
     return env
+
+
+def codex_personal_instructions(key_profile):
+    """True when this key's Codex home holds instructions Codex would inject.
+
+    Codex adds $CODEX_HOME/AGENTS.override.md or AGENTS.md to every thread,
+    ephemeral ones included, and no config override suppresses it. A key
+    profile's Codex home starts empty; anything appearing there stops Codex.
+    An unreadable file counts as present: isolation fails closed.
+    """
+    for name in ("AGENTS.override.md","AGENTS.md"):
+        try:
+            if (key_profile.codex/name).read_text(encoding="utf-8",errors="replace").strip(): return True
+        except FileNotFoundError: continue
+        except OSError: return True
+    return False
+
+
+def _require_isolation(key_profile):
+    if key_profile is None:
+        raise BridgeError(503,"profile_isolation","找不到這把 key 的隔離設定目錄，未執行推論。")
+    if codex_personal_instructions(key_profile):
+        raise BridgeError(503,"session_isolation","這把 key 的 Codex 設定目錄出現指令檔，已停止執行。")
 
 
 _CODEX_PACKAGES=r'Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages'
@@ -80,16 +115,22 @@ def executable(provider,settings):
     return str(path.resolve())
 
 
-def status(provider,settings,timeout=20,*,cancel=None,cwd=None):
+def status(provider,settings,timeout=20,*,cancel=None,cwd=None,key_profile=None):
+    """Login state. With a key profile: as that key's CLI child sees it (Claude via the
+    shared setup-token, Codex via the key's own login), never the owner's CLI login."""
     try:
         if budget:=current():timeout=min(timeout,budget.remaining())
+        env=environment(key_profile,provider)
+        if key_profile is not None and provider=="claude" and "CLAUDE_CODE_OAUTH_TOKEN" not in env:
+            return {"provider":provider,"ready":False,"method":"尚未設定 Claude 長效 token"}
+        if key_profile is not None and cwd is None: cwd=str(key_profile.home)
         cmd=[executable(provider,settings)]+(["auth","status"] if provider=="claude" else ["login","status"])
         if cancel is None:
-            proc=subprocess.run(cmd,capture_output=True,env=environment(),timeout=timeout,
+            proc=subprocess.run(cmd,capture_output=True,env=env,timeout=timeout,cwd=cwd,
                                 creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
             stdout,stderr,returncode=proc.stdout,proc.stderr,proc.returncode
         else:
-            child=Child(cmd,cwd,environment())
+            child=Child(cmd,cwd,env)
             try:
                 stdout,stderr=child.communicate(b'',cancel,timeout,capture_stderr=True)
                 returncode=child.proc.returncode
@@ -97,7 +138,9 @@ def status(provider,settings,timeout=20,*,cancel=None,cwd=None):
         raw=(stdout+stderr).decode("utf-8","replace")
         if provider=="claude":
             data=json.loads(stdout or b"{}")
-            return {"provider":provider,"ready":bool(data.get("loggedIn")) and data.get("authMethod")=="claude.ai",
+            # Subscription only: the setup-token reports oauth_token; API-key billing is never ready.
+            methods={"claude.ai","oauth_token"} if key_profile is not None else {"claude.ai"}
+            return {"provider":provider,"ready":bool(data.get("loggedIn")) and data.get("authMethod") in methods,
                     "method":data.get("authMethod"),"plan":data.get("subscriptionType")}
         return {"provider":provider,"ready":returncode==0 and "ChatGPT" in raw,"method":"ChatGPT" if "ChatGPT" in raw else "其他／未登入"}
     except BridgeError:
@@ -127,13 +170,20 @@ class StatusReads:
     def snapshot(self):
         with self.lock:return dict(self.rechecks)
 
-    def read(self,provider,settings,cancel,cwd):
+    def read(self,provider,settings,cancel,cwd,key_profile=None):
         def alive():
             check()
             if cancel is not None and cancel.is_set():
                 raise BridgeError(499,'cancelled','請求已取消。')
+        def generation_now():
+            return (auth_generation(provider,settings,key_profile) if key_profile is not None
+                    else auth_generation(provider,settings))
+        def read_status():
+            extra={'key_profile':key_profile} if key_profile is not None else {}
+            return status(provider,settings,timeout=min(20,settings.get('timeout_s')),cancel=cancel,cwd=cwd,**extra)
         alive()
-        generation=auth_generation(provider,settings)
+        generation=generation_now()
+        # Only reads of the same key profile (same generation) are shared.
         key=(provider,generation)
         with locked(self.lock):
             entry=self.inflight.get(key)
@@ -143,9 +193,9 @@ class StatusReads:
                 self.inflight[key]=entry
         if leader:
             try:
-                value=status(provider,settings,timeout=min(20,settings.get('timeout_s')),cancel=cancel,cwd=cwd)
+                value=read_status()
                 alive()
-                if generation!=auth_generation(provider,settings):
+                if generation!=generation_now():
                     raise GenerationChanged()
                 entry['value']=value
                 return dict(value)
@@ -156,14 +206,14 @@ class StatusReads:
                     entry['done'].set()
         while not entry['done'].wait(.05):alive()
         alive()
-        if generation!=auth_generation(provider,settings):
+        if generation!=generation_now():
             raise GenerationChanged()
         if entry['value'] is None:
             # Another caller's cancellation must not cancel this request. This is
             # a fresh metadata read, never a retry of an inference call.
-            value=status(provider,settings,timeout=min(20,settings.get('timeout_s')),cancel=cancel,cwd=cwd)
+            value=read_status()
             alive()
-            if generation!=auth_generation(provider,settings):
+            if generation!=generation_now():
                 raise GenerationChanged()
             return value
         return dict(entry['value'])
@@ -189,18 +239,22 @@ class LaunchPacer:
             self.next_start=time.monotonic()+self.interval
 
 
-def inference_status(provider,settings,cancel,cwd,*,pace=False):
+def inference_status(provider,settings,cancel,cwd,*,pace=False,key_profile=None):
     reads=getattr(settings,'status_reads',None)
     attempts=2 if provider=='claude' else 1
     reason=None
+    extra={'key_profile':key_profile} if key_profile is not None else {}
+    def generation_now():
+        return (auth_generation(provider,settings,key_profile) if key_profile is not None
+                else auth_generation(provider,settings))
     for attempt in range(attempts):
         check()
         if cancel is not None and cancel.is_set():raise BridgeError(499,'cancelled','請求已取消。')
         if attempt and reads is not None:reads.rechecked(reason)
-        generation=auth_generation(provider,settings)
+        generation=generation_now()
         try:
-            value=(reads.read(provider,settings,cancel,cwd) if reads is not None else
-                status(provider,settings,timeout=min(20,settings.get('timeout_s')),cancel=cancel,cwd=cwd))
+            value=(reads.read(provider,settings,cancel,cwd,**extra) if reads is not None else
+                status(provider,settings,timeout=min(20,settings.get('timeout_s')),cancel=cancel,cwd=cwd,**extra))
         except GenerationChanged:
             if attempt+1==attempts:raise
             reason='generation_changed'
@@ -214,21 +268,32 @@ def inference_status(provider,settings,cancel,cwd,*,pace=False):
         pacer=getattr(settings,'launch_pacer',None)
         if pace and pacer is not None:pacer.wait(cancel)
         check()
-        if generation!=auth_generation(provider,settings):
+        if generation!=generation_now():
             raise GenerationChanged()
     return value
 
 
-def auth_generation(provider, settings):
-    """Only stat metadata, never credential contents. Changes invalidate in-RAM evidence."""
-    home = Path(os.environ.get("CODEX_HOME") or Path.home()/".codex") if provider == "codex" else Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home()/".claude")
+def auth_generation(provider, settings, key_profile=None):
+    """Only stat metadata, never credential contents. Changes invalidate in-RAM evidence.
+
+    With a key profile, the generation covers that key's own homes (and, for
+    Claude, the shared setup-token file), so one key's login never vouches for another.
+    """
+    if key_profile is not None:
+        home = key_profile.codex if provider == "codex" else key_profile.claude
+    else:
+        home = Path(os.environ.get("CODEX_HOME") or Path.home()/".codex") if provider == "codex" else Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home()/".claude")
     paths = [home/("auth.json" if provider == "codex" else ".credentials.json"),
              home/("config.toml" if provider == "codex" else "settings.json")]
     if provider == "claude":
-        paths.append(Path.home()/".claude.json")
+        if key_profile is None:
+            paths.append(Path.home()/".claude.json")
+        else:
+            paths += [key_profile.home/".claude.json", secret.named_path(key_profile.directory, secret.CLAUDE_TOKEN)]
     try: paths.append(Path(executable(provider, settings)))
     except BridgeError: pass
     metadata = [provider, settings.get(provider+"_path")]
+    if key_profile is not None: metadata.append(key_profile.profile_id)
     for path in paths:
         try:
             st = path.stat()
@@ -237,12 +302,16 @@ def auth_generation(provider, settings):
     return hashlib.sha256(json.dumps(metadata).encode()).hexdigest()
 
 
-def list_codex_models(settings):
+def list_codex_models(settings, key_profile=None):
     """Read-only app-server handshake; no thread, turn, or model inference."""
-    with tempfile.TemporaryDirectory(prefix="aigo-models-") as cwd:
+    if key_profile is not None:
+        _require_isolation(key_profile)
+    with tempfile.TemporaryDirectory(prefix="aigo-models-",
+                                     dir=None if key_profile is None else key_profile.ensure().work) as cwd:
         budget=current()
         deadline=time.monotonic()+min(8,budget.remaining()) if budget else time.monotonic()+8
-        child = Child(codex_command(settings), cwd, environment())
+        command=codex_command(settings) if key_profile is None else codex_command(settings,key_profile=key_profile)
+        child = Child(command, cwd, environment(key_profile,"codex"))
         messages = queue.Queue(maxsize=128)
         overflow = threading.Event()
         def reader():
@@ -300,13 +369,14 @@ def list_codex_models(settings):
         finally: child.close()
 
 
-def model_snapshot(provider, settings):
-    ready = status(provider, settings, timeout=5)["ready"]
+def model_snapshot(provider, settings, key_profile=None):
+    extra = {"key_profile": key_profile} if key_profile is not None else {}
+    ready = status(provider, settings, timeout=5, **extra)["ready"]
     if not ready: return {"ready": False, "models": None, "source": "provider_authentication"}
     if provider == "claude":
         # Claude subscription CLI has no reliable equivalent of an API-key model list.
         return {"ready": True, "models": None, "source": "registration"}
-    try: return {"ready": True, "models": list_codex_models(settings), "source": "cli_catalog"}
+    try: return {"ready": True, "models": list_codex_models(settings, **extra), "source": "cli_catalog"}
     except Exception:
         check()
         return {"ready": True, "models": None, "source": "discovery_unavailable"}
@@ -316,7 +386,7 @@ def classify(text):
     for pattern,status,kind,message in [
         (r"(?i)rate.limit|usage.limit|hit your limit|429",429,"rate_limit_exceeded","訂閱額度或請求頻率受限，請稍後再試。"),
         (r"(?i)not logged|log in|unauthorized|authentication|401",503,"provider_authentication","CLI 訂閱登入失效，請自行在 CLI 重新登入。"),
-        (r"(?i)model.*not.*exist|issue with.*model|unsupported.*model",400,"model_not_found","CLI 帳號無法使用指定模型。"),
+        (r"(?i)model.*not.*exist|issue with.*model|unsupported.*model|model.*not supported",400,"model_not_found","CLI 帳號無法使用指定模型。"),
         (r"(?i)connect|network|dns|failed to send|stream disconnected",502,"provider_unavailable","CLI 無法連接模型服務。")]:
         if re.search(pattern,text): return BridgeError(status,kind,message)
     return BridgeError(502,"provider_error","CLI 未正常完成；原始錯誤不寫入本機紀錄。")
@@ -348,11 +418,14 @@ def codex_usage(usage):
 
 
 def call_claude(spec,settings,cancel,cwd):
+    key_profile=getattr(spec,'key_profile',None)
+    _require_isolation(key_profile)
     with timed('provider_setup_ms'):
-        ready=inference_status('claude',settings,cancel,cwd,pace=getattr(spec,'generated_schema',False))['ready']
+        ready=inference_status('claude',settings,cancel,cwd,pace=getattr(spec,'generated_schema',False),
+                               key_profile=key_profile)['ready']
     check()
     if not ready:
-        raise BridgeError(503,"provider_authentication","Claude Code 尚未使用訂閱帳號登入。")
+        raise BridgeError(503,"provider_authentication","Claude 長效 token 未設定或已失效，請在本機管理介面設定。")
     command=[executable("claude",settings),"-p","--model",spec.model["native"],"--no-session-persistence",
              "--restricted","--tools","","--strict-mcp-config","--mcp-config",'{"mcpServers":{}}',
              "--setting-sources","","--output-format","stream-json","--verbose","--max-turns","1"]
@@ -387,7 +460,7 @@ def call_claude(spec,settings,cancel,cwd):
         payload=json.dumps({"type":"user","message":{"role":"user","content":content}})+"\n"
     else: payload=prefix+"\n".join(p["text"] for p in parts)
     with timed('cli_spawn_ms'):
-        child=Child(command,cwd,environment())
+        child=Child(command,cwd,environment(key_profile,"claude"))
     try:
         with timed('inference_ms'):
             raw=child.communicate(payload.encode(),cancel,settings.get("timeout_s"))
@@ -419,7 +492,7 @@ def call_claude(spec,settings,cancel,cwd):
     finally: child.close()
 
 
-def codex_command(settings, *, profile='standard', cancel=None):
+def codex_command(settings, *, profile='standard', cancel=None, key_profile=None):
     command=[executable("codex",settings),"app-server","--listen","stdio://"]
     config={"web_search":"disabled","analytics.enabled":False,"feedback.enabled":False,"notify":[],
             "agents.enabled":False,"project_doc_max_bytes":0,"service_tier":"default",
@@ -432,7 +505,9 @@ def codex_command(settings, *, profile='standard', cancel=None):
                  "browser_use_external","computer_use","image_generation","multi_agent","multi_agent_v2",
                  "view_image","in_app_browser","artifact","shell_snapshot","code_mode_host","daemon_auto_start","workspace_dependencies","sleep_tool","remote_plugin","skill_search","tool_suggest"):
         config["features."+name]=False
-    path=Path(os.environ.get("CODEX_HOME") or Path.home()/".codex")/"config.toml"
+    # A key profile's CODEX_HOME starts empty; disable any MCP server that appears there.
+    home=key_profile.codex if key_profile is not None else Path(os.environ.get("CODEX_HOME") or Path.home()/".codex")
+    path=home/"config.toml"
     try:
         personal=tomllib.loads(path.read_text(encoding="utf-8"))
         for name in personal.get("mcp_servers",{}):
@@ -450,23 +525,25 @@ def codex_command(settings, *, profile='standard', cancel=None):
 def call_codex(spec,settings,cancel,cwd,*,session=None,profile=None):
     from .inference_profile import Profile, MINIMAL, select, unavailable
     profile = profile or Profile()
-    if profile.name == MINIMAL:
-        try:
-            if select(spec,settings,cancel).name != MINIMAL:
-                raise unavailable()
-        except BaseException:
-            if session is not None:session.close()
-            raise
+    key_profile=getattr(spec,'key_profile',None)
+    try:
+        _require_isolation(key_profile)
+        if profile.name == MINIMAL and select(spec,settings,cancel).name != MINIMAL:
+            raise unavailable()
+    except BaseException:
+        if session is not None:session.close()
+        raise
     with timed('provider_setup_ms'):
-        ready=inference_status('codex',settings,cancel,cwd)['ready']
+        ready=inference_status('codex',settings,cancel,cwd,key_profile=key_profile)['ready']
     check()
     if not ready:
-        raise BridgeError(503,"provider_authentication","Codex 尚未使用 ChatGPT 訂閱登入。")
+        raise BridgeError(503,"provider_authentication","這把 key 的 Codex 尚未登入 ChatGPT 訂閱，請在本機管理介面完成登入。")
     from .codex_session import CodexSession
     deadline=time.monotonic()+settings.get("timeout_s")
     if session is None:
-        command = codex_command(settings,profile=profile.name,cancel=cancel) if profile.name == MINIMAL else codex_command(settings)
-        session=CodexSession(command,cwd,environment(),cancel,
+        command = (codex_command(settings,profile=profile.name,cancel=cancel,key_profile=key_profile) if profile.name == MINIMAL
+                   else codex_command(settings,key_profile=key_profile))
+        session=CodexSession(command,cwd,environment(key_profile,"codex"),cancel,
                              max(.001,deadline-time.monotonic()),profile=profile.name)
     def send(method,params=None,notification=False):
         return session.send(method,params or {},cancel,deadline,notification=notification)
@@ -478,7 +555,7 @@ def call_codex(spec,settings,cancel,cwd,*,session=None,profile=None):
         with timed('provider_setup_ms'):
             session.verify_profile(cancel,deadline,fresh=True)
             thread_config=session.inference_config(cancel,deadline)
-        if session.generation is not None and session.generation!=auth_generation('codex',settings):
+        if session.generation is not None and session.generation!=auth_generation('codex',settings,key_profile):
             raise BridgeError(503,'provider_authentication','待命 CLI 的登入或設定世代已變更。')
         session.claim(cwd)
         start=response(send("thread/start",{"cwd":cwd,"ephemeral":True,"model":spec.model["native"],
@@ -537,8 +614,31 @@ def call_codex(spec,settings,cancel,cwd,*,session=None,profile=None):
         session.close()
 
 
+def open_codex_login(settings, key_profile):
+    """Open a new console running `codex login` inside one key's profile; the owner signs in.
+
+    Never drives an existing CLI window and never touches the owner's own Codex login.
+    """
+    if key_profile is None: raise ValueError("Key profile required.")
+    env=environment(key_profile,"codex")
+    command=[executable("codex",settings),"login"]
+    if sys.platform=="darwin":
+        script='on run argv\n tell application "Terminal"\n activate\n do script (item 1 of argv)\n end tell\nend run'
+        exports=" ".join(f"{name}={shlex.quote(env[name])}" for name in ("HOME","CODEX_HOME"))
+        result=subprocess.run(["/usr/bin/osascript","-e",script,f"cd {shlex.quote(str(key_profile.home))} && env {exports} {shlex.join(command)}"],
+                              capture_output=True,timeout=30)
+        if result.returncode: raise ValueError("Open the official login in your terminal.")
+        return
+    flags=getattr(subprocess,"CREATE_NEW_CONSOLE",0)
+    subprocess.Popen(command,cwd=str(key_profile.home),env=env,creationflags=flags,
+                     stdin=None if flags else subprocess.DEVNULL)
+
+
 def infer(spec,settings,cancel):
     from .inference_profile import select, Profile, MINIMAL
+    # Each key runs only inside its own profile; no profile means no inference.
+    key_profile=getattr(spec,'key_profile',None)
+    _require_isolation(key_profile)
     with timed('provider_setup_ms'):
         profile = select(spec,settings,cancel)
     pool = getattr(settings, 'cli_pool', None)
@@ -546,18 +646,20 @@ def infer(spec,settings,cancel):
         profile = Profile(reason='pool_standard')
     if budget := current():
         budget.profile = {'inference_profile':profile.name,'profile_reason':profile.reason}
+    work=str(key_profile.ensure().work)
     if pool is not None:
         deadline = time.monotonic() + settings.get('timeout_s')
+        # A Codex root belongs to one key profile; it is only ever leased by that key.
         with pool.lease(cancel, deadline, cold_only=spec.model['provider'] != 'codex',
-                        allow_paused=True,profile=profile.name) as resource:
+                        allow_paused=True,profile=profile.name,home=key_profile) as resource:
             if budget := current():
                 name = 'warm_hits' if getattr(resource, 'warm_hit', False) else 'cold_starts'
                 budget.leases[name] = budget.leases.get(name, 0) + 1
             if spec.model['provider'] == 'codex':
                 return call_codex(spec, settings, cancel, resource.cwd, session=resource.session,profile=profile)
-            with tempfile.TemporaryDirectory(prefix='aigo-inference-') as cwd:
+            with tempfile.TemporaryDirectory(prefix='req-',dir=work) as cwd:
                 return call_claude(spec, settings, cancel, cwd)
-    # Only empty working directories touch disk. Request content stays in pipes/RAM.
-    with tempfile.TemporaryDirectory(prefix="aigo-inference-") as cwd:
+    # Only empty working directories inside the key's workspace touch disk. Request content stays in pipes/RAM.
+    with tempfile.TemporaryDirectory(prefix="req-",dir=work) as cwd:
         return (call_claude(spec,settings,cancel,cwd) if spec.model['provider']=='claude'
                 else call_codex(spec,settings,cancel,cwd,profile=profile))

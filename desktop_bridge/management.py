@@ -13,7 +13,27 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from . import __version__, providers, secret
+from .key_profiles import PROBE_ID
 from .store import LOG_COLUMNS,keep_default
+
+
+def auth_status(store):
+    """Claude: the shared setup-token, checked from a scratch profile. Codex: each key's own login.
+
+    Never reads the owner's own CLI login; that is not what inference uses.
+    """
+    values = {"claude": providers.status("claude", store, key_profile=store.key_profile(PROBE_ID))}
+    keys = {k["id"]: k["profile_id"] for k in store.keys()
+            if not k["revoked_ts"] and "codex" in json.loads(k["providers"])}
+    codex = {kid: bool(providers.status("codex", store, key_profile=store.key_profile(pid))["ready"])
+             for kid, pid in keys.items()}
+    values["codex"] = {"provider": "codex", "ready": bool(codex) and all(codex.values()), "keys": codex}
+    return values
+
+
+def claude_token_set(store):
+    try: return bool(secret.load_named(store.directory, secret.CLAUDE_TOKEN))
+    except (OSError, ValueError): return False
 from .tunnel import Tunnel
 from .contract import POLICIES
 from .connection_test import probe
@@ -153,7 +173,7 @@ class ManagementServer:
             self.auth_checking = True
         def check():
             try:
-                values = {p: providers.status(p, self.store) for p in ("claude", "codex")}
+                values = auth_status(self.store)
                 with self.auth_lock: self.auth = values
             finally:
                 with self.auth_lock: self.auth_checking = False
@@ -165,8 +185,10 @@ class ManagementServer:
             counts = dict(self.store.db.execute("select status,count(*) from requests group by status"))
         keys = self.store.keys()
         with self.auth_lock:
-            auth = {p: {"ready": bool(s.get("ready"))} for p, s in self.auth.items()}
+            auth = {p: {"ready": bool(s.get("ready")), **({"keys": dict(s["keys"])} if "keys" in s else {})}
+                    for p, s in self.auth.items()}
             checking = self.auth_checking
+        auth.setdefault("claude", {})["token_set"] = claude_token_set(self.store)
         return {"version": __version__, "preview": self.preview, **self.runtime.capacity(), "accepting": self.store.get("accepting"), "settings": settings,
                 "endpoint": (settings["public_url"] or f"http://127.0.0.1:{self.api.port}") + "/api/v1",
                 "local_port": self.api.port, "startup": startup_enabled(self.store.directory), "keys": keys,
@@ -224,6 +246,17 @@ class ManagementServer:
                 return {"id": new_id, "token": token}
             self.store.revoke(kid)
             self.runtime.cancel_key(kid)
+        elif path == "/manage/claude-token":
+            # The owner pastes their own `claude setup-token` output; stored with DPAPI/Keychain only.
+            if data.get("clear") is True and set(data) == {"clear"}: secret.delete_named(self.store.directory, secret.CLAUDE_TOKEN)
+            elif isinstance(data.get("token"), str) and set(data) == {"token"}:
+                secret.save_named(self.store.directory, secret.CLAUDE_TOKEN, data["token"].strip())
+            else: raise ValueError()
+            self.refresh_auth()
+        elif path == "/manage/keys/codex-login":
+            key = next((k for k in self.store.keys() if k["id"] == data.get("id") and not k["revoked_ts"]), None)
+            if key is None or "codex" not in json.loads(key["providers"]): raise ValueError()
+            providers.open_codex_login(self.store, self.store.key_profile(key["profile_id"]))
         elif path == "/manage/logs/clear": self.store.prune(all_finished=True)
         elif path == "/manage/settings": self.save_settings(data)
         elif path == "/manage/pair":

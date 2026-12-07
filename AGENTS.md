@@ -24,6 +24,7 @@ Windows 新安裝需依 [ONBOARDING](docs/ONBOARDING.md) 完成本人訂閱 CLI�
 - Windows DPAPI 綁定 OS 使用者。換 Windows 使用者時須經授權恢復原裝置資料、在原 Cloudflare 帳戶重新配對，不能聲稱會自動跨 Windows 使用者共用。
 - 使用者自己的 CLI 已在使用時，不操作其視窗、不自動 logout/login、不改全域設定。要換訂閱，先 pause／wait-idle，由使用者完成登入，再檢查狀態並 resume。
 - Cloudflare 部署登入、裝置配對 secret、外部 API key 與供應商登入憑證互相分離。不要要求將 Global API key、OAuth token、`auth.json` 或 DPAPI 檔貼進聊天／提交到 repo。
+- 每把 client key 的 CLI 在自己的隔離目錄執行（R-32／D-54）。不要把擁有者的 `auth.json`、Claude 設定、AGENTS.md／CLAUDE.md、MCP 或 session 複製進 `profiles/`；Claude 長效 token 由擁有者在管理介面貼上，Codex 由擁有者為每把 key 在管理介面登入。升級後提醒使用者既有 key 要各自登入一次 Codex，不要代為登入。
 - 原始 request／response 不落磁碟，log 僅用 allowlist metadata。驗證使用合成內容，測試 key 結束撤銷；報告不含 token 或原始內容。
 
 上述 repo 範本不單獨授權任何外部變更；依使用者本次安裝／部署要求在其選定帳戶操作。已取得明確部署授權及單一目標後，正常可逆步驟不需要反覆詢問。不要購買方案或網域，除非使用者要求。

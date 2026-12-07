@@ -12,6 +12,7 @@ from desktop_bridge import providers
 from desktop_bridge.errors import BridgeError
 from desktop_bridge.execution_budget import Budget, scope
 from desktop_bridge.process import Child
+from desktop_bridge.tests.isolation_helpers import isolated
 
 SETTINGS={'timeout_s':3}
 
@@ -34,7 +35,7 @@ def test_cold_claude_revalidates_metadata_once_and_starts_at_most_one_inference(
     monkeypatch.setattr(providers,'Child',FakeChild)
     class Settings(dict):pass
     settings=Settings(timeout_s=3);settings.status_reads=providers.StatusReads()
-    spec=SimpleNamespace(model={'native':'fixture'},system='',schema=None,effort=None,messages=[{'parts':[{'type':'text','text':'Synthetic'}]}])
+    spec=isolated(SimpleNamespace(model={'native':'fixture'},system='',schema=None,effort=None,messages=[{'parts':[{'type':'text','text':'Synthetic'}]}]))
     succeeds=mode in {'negative_then_ready','generation_then_stable'}
     if succeeds:assert providers.call_claude(spec,settings,threading.Event(),tmp_path)[0]=='PONG'
     else:

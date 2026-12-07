@@ -240,8 +240,9 @@ class App:
 
     def refresh_auth(self):
         def work():
-            values={p:providers.status(p,self.store) for p in ("claude","codex")}
-            self.auth=values
+            # Per-key profiles: shared Claude token and each key's own Codex login.
+            from .management import auth_status
+            self.auth=auth_status(self.store)
         threading.Thread(target=work,daemon=True).start()
 
     def pause(self): self.store.set("accepting",not self.store.get("accepting"))
