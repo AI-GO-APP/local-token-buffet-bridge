@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.13：以 core 0.9.26 重新打包 Windows internal 安裝器，帶入 D-58 profile 綁定保留與 D-57 修正。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.12：以 core 0.9.25 重新打包 Windows internal 安裝器，帶入 Claude 長效 token 自動保存（D-57）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.11：以 core 0.9.24 重新打包 Windows internal 安裝器，帶入管理台模型帳號卡片與精靈文案修正。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.10：以 core 0.9.23 重新打包 Windows internal 安裝器，帶入裝置層級的 LLM 帳號（D-56）。安裝器更新不部署 Worker，沿用原 URL／device／KEY；0.9.21 已在某把 KEY 登入的 Codex 自動沿用為裝置帳號。
@@ -12,6 +13,11 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.26] - 2026-12-07
+
+- Windows profile 綁定在安裝目錄外另存一份（D-58）：再執行一次 Setup 會刪掉安裝根目錄的 `windows-profile.json`，捷徑因此開到空的預設資料夾。現在由 `%LOCALAPPDATA%\AIGO LLM Bridge\bindings\<pack_id>.json` 補回原資料夾。
+- Claude 長效 token 自動保存（D-57）修正：保存後設定精靈立即顯示已就緒（原本要按重新檢查才會更新）。Windows 精靈移除 token 輸入框。等待按鍵前先清掉授權過程殘留的按鍵，結果不再一閃就關閉。
 
 ## [0.9.25] - 2026-12-07
 
