@@ -16,6 +16,8 @@ Windows 0.9.2 起每台電腦同時只允許一個 runtime，包含其他設定�
 
 執行 Setup.exe，開啟管理介面。安裝目錄中的 `current/aigo-bridge.exe` 是 console CLI；GUI 與 CLI 共用 frozen runtime，不需要 Python。首次設定使用 `aigo-bridge.exe setup`，或使用 `byo doctor`、`byo plan`、`byo deploy` 分步完成。部署仍需 Node.js 22+、Wrangler 與安裝者自己的帳戶；不自動變更 provider／Cloudflare 登入。
 
+AI agent 若在 Claude、Codex 等桌面 App 的沙箱內執行，不能在沙箱內跑 Setup 或首次啟動。沙箱會把 `%LOCALAPPDATA%` 的新目錄重導到 App 自己的 `Packages\…\LocalCache`，安裝只存在沙箱內，擁有者的開始功能表捷徑會失效，或變成另一份 Bridge。請擁有者用檔案總管執行 Setup，或由沙箱外的程序執行。完成後從沙箱外確認安裝目錄、`windows-profile.json` 與捷徑目標都不在 `Packages\` 下。實例見 [0.9.11 收據](qa/2026-12-07-windows-0911.md)。
+
 所有命令可帶 `--data-dir <原設定檔>`。BYO 子命令寫在 `byo` 後，例如 `aigo-bridge.exe byo status --data-dir <路徑>`。`setup` 會先 doctor，要求明確 account ID，展示計畫並確認後部署，最後可建立僅顯示一次的服務 KEY。新 KEY 預設開放 Claude／Codex 所有目前及之後登錄的模型；仍受本機模型目錄及訂閱權限限制，可明確指定 provider 縮限，既有 KEY 與輪替 scope 不變。未完成環境／登入時，依 [BYO 指南](BYO-QUICKSTART.md) 操作；不是安裝完成即代表已有公開入口。
 
 ## Windows 管理視窗

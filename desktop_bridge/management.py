@@ -12,7 +12,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, device_accounts, providers, secret
+from . import __version__, claude_setup, device_accounts, providers, secret
 from .key_profiles import PROBE_ID
 from .store import LOG_COLUMNS,keep_default
 
@@ -265,6 +265,11 @@ class ManagementServer:
                 secret.save_named(self.store.directory, secret.CLAUDE_TOKEN, data["token"].strip())
             else: raise ValueError()
             self.refresh_auth()
+        elif path == "/manage/claude-login":
+            # D-57: official `claude setup-token`; on Windows the printed token is saved automatically.
+            if data: raise ValueError()
+            running = getattr(self, "claude_setup_process", None)
+            if not (running and running.poll() is None): self.claude_setup_process = claude_setup.open_setup(self.store)
         elif path == "/manage/codex-login":
             # D-56: one device Codex account for every key; the owner signs in in a new console.
             if data: raise ValueError()

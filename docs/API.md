@@ -97,6 +97,7 @@ R-32／D-54 每把 KEY 隔離目錄另加：
 | 路由 | 請求／回傳 |
 |---|---|
 | POST `/manage/claude-token` | body 只能是 `{"token":"..."}`（20–1024 字、不含空白）保存共用 Claude 長效 token，或 `{"clear":true}` 刪除；完成後重新檢查登入。token 不回傳、不寫 log。 |
+| POST `/manage/claude-login` | D-57：body 必須是 `{}`。開啟官方 `claude setup-token`，同一時間只開一個。Windows 在 Bridge 主控台小程式裡執行，結束後自動擷取印出的長效 token，經 `/manage/claude-token` 加密保存；擷取不到時保留視窗讓擁有者貼上。macOS 在 Terminal 執行，由擁有者貼上。不改擁有者自己的 Claude Code 登入。 |
 | POST `/manage/codex-login` | D-56：body 必須是 `{}`。在裝置 Codex 帳號目錄開啟官方 `codex login` 終端機，由擁有者完成；不讀、不複製擁有者自己的 Codex 登入。0.9.22 以前的 `/manage/keys/codex-login` 已移除（400）。 |
 | POST `/manage/codex-token` | D-56：`{"token":"at-…"}`（去頭尾空白後 20–8192 字、`at-` 開頭、只含可見 ASCII）保存 ChatGPT 個人存取 token，或 `{"clear":true}` 刪除；其他形狀 400。token 不回傳、不寫 log。 |
 | POST `/manage/codex-logout` | D-56：body 必須是 `{}`。在帳號目錄執行官方 `codex logout`，並刪除帳號登入檔與發給 KEY 的副本；不影響已保存的 token。 |

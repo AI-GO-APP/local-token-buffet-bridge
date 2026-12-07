@@ -196,6 +196,8 @@ def test_wizard_codex_login_uses_the_device_account_and_claude_token_is_pasted(w
     monkeypatch.setattr(shared.providers, 'executable', lambda *_: 'claude-cli')
     monkeypatch.setattr(shared.providers, 'open_codex_login', lambda s, profile: opened.append(profile.profile_id))
     monkeypatch.setattr(wizard, 'open_console', lambda name, command, env: consoles.append(command))
+    monkeypatch.setattr(shared.claude_setup.sys, 'platform', 'darwin')  # macOS: Terminal shows the token
+    monkeypatch.setattr('desktop_bridge.providers.executable', lambda *_: 'claude-cli')
     wizard.login('claude')
     assert consoles == [['claude-cli', 'setup-token']]
     # D-56: no key needed first; the login goes to the device account profile, never a key's.

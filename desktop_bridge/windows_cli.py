@@ -123,6 +123,10 @@ def main(argv=None):
             stream.reconfigure(encoding='utf-8')
     cfg = config()
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ['claude-setup-token']:
+        # D-57: console wrapper that keeps the token from the official `claude setup-token`.
+        from .claude_setup import main as claude_setup
+        return claude_setup(argv[1:])
     if argv[:1] == ['power-admin']:
         parser = argparse.ArgumentParser(description='Scoped Windows power-plan administrator helper')
         parser.add_argument('--data-dir', required=True)

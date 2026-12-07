@@ -15,7 +15,7 @@ import urllib.error
 
 import certifi
 
-from . import byo, device_accounts, providers, secret
+from . import byo, claude_setup, device_accounts, providers, secret
 from .handoff import integration
 from .key_profiles import PROBE_ID
 from .windows_release import atomic_json, stable_entry
@@ -232,9 +232,9 @@ class Onboarding:
         if provider == 'codex':
             # D-56: one device Codex account shared by every key; never the owner's ~/.codex.
             return providers.open_codex_login(self.store, device_accounts.account_profile(self.store.directory))
-        # Claude: the owner's own CLI prints a long-lived subscription token, which
-        # the owner pastes back; the owner's own Claude Code login is not changed.
-        self.open_console(provider, [providers.executable('claude', self.store), 'setup-token'], providers.environment())
+        # Claude (D-57): the official setup-token runs in a Bridge console wrapper that saves the
+        # printed long-lived token; the owner's own Claude Code login is not changed.
+        self.open_console(provider, *claude_setup.console_command(self.store))
 
     def prompt(self):
         exe = str(stable_entry('aigo-bridge.exe'))
