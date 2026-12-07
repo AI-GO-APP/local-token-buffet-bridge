@@ -8,7 +8,7 @@ const BODY_READ_MS = 60_000;
 const INFERENCE_CAPACITY=64, CONTROL_CAPACITY=8;
 const BATCH_LIMIT=8, BATCH_BYTES=6_100_000;
 const MAX_WORK_BYTES=2*MAX_BODY+65536;
-const RELAY_VERSION='0.9.6-relay';
+const RELAY_VERSION='0.9.7-relay';
 const encoder=new TextEncoder();
 const QUOTE=0x22, BACKSLASH=0x5c, SHORT_ESCAPES={0x08:0x62,0x09:0x74,0x0a:0x6e,0x0c:0x66,0x0d:0x72}, HEX=encoder.encode('0123456789abcdef');
 // JSON-string escaping on UTF-8 bytes, chunk by chunk, so a large body is never
@@ -26,7 +26,10 @@ const escapeChunk=src=>{
   return out;
 };
 const inferencePath=(method,path)=>method==="POST"&&["/api/v1/chat/completions","/v1/chat/completions","/api/alpha/decisions","/bridge/v1/jobs","/bridge/v1/models/probe"].includes(path);
-const COST_HEADERS=["X-Bridge-Cost-Source","X-Bridge-Pricing-Model","X-Bridge-Pricing-Fetched-At"];
+// D-51: cost/generation/ignored-parameter headers are the only local headers relayed to callers.
+const COST_HEADERS=["X-Bridge-Cost-Source","X-Bridge-Pricing-Model","X-Bridge-Pricing-Fetched-At","X-Generation-Id","X-Bridge-Ignored-Parameters"];
+const ENDPOINTS_PATH=/^\/api\/v1\/models\/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\/[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\/endpoints$/;
+const GENERATION_QUERY=/^\?id=gen-[0-9a-f]{32}$/;
 const error = (code, type, message) => Response.json({error:{code,message,metadata:{error_type:type}}},
   {status:code,headers:{"Cache-Control":"no-store"}});
 const hash = async text => [...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -190,7 +193,8 @@ export class DeviceRelay {
       }
       if(path==="/health")return Response.json({ok:true,device_online:Date.now()-this.lastSeen<35_000,version:RELAY_VERSION,max_concurrent_requests:INFERENCE_CAPACITY,shared_provider_capacity:true,relay_protocol:'batch8-v1',max_batch_size:BATCH_LIMIT,max_batch_bytes:BATCH_BYTES,max_request_bytes:MAX_BODY,pending_bytes_budget:PENDING_BYTES},{headers:{"Cache-Control":"no-store"}});
       const allowed=(request.method==="POST"&&["/api/v1/chat/completions","/v1/chat/completions","/api/alpha/decisions","/bridge/v1/jobs","/bridge/v1/preflight","/bridge/v1/models/refresh","/bridge/v1/models/probe"].includes(path))
-        ||(request.method==="GET"&&(["/api/v1/models","/v1/models","/bridge/v1/model-capabilities"].includes(path)||/^\/bridge\/v1\/jobs\/[a-f0-9]{32}$/.test(path)||/^\/bridge\/v1\/receipts\/[a-f0-9-]{36}$/i.test(path)));
+        ||(request.method==="GET"&&(["/api/v1/models","/v1/models","/bridge/v1/model-capabilities","/api/v1/key","/api/v1/tools"].includes(path)||ENDPOINTS_PATH.test(path)
+          ||(path==="/api/v1/generation"&&GENERATION_QUERY.test(new URL(request.url).search))||/^\/bridge\/v1\/jobs\/[a-f0-9]{32}$/.test(path)||/^\/bridge\/v1\/receipts\/[a-f0-9-]{36}$/i.test(path)));
       if(!allowed)return error(404,"not_found","Unknown API endpoint.");
       const authorization=request.headers.get("Authorization")||"";
       if(!authorization.startsWith("Bearer ")||authorization.length>263)return error(401,"authentication","Invalid API key.");
@@ -214,7 +218,9 @@ export class DeviceRelay {
       finally {this.reading--;if(inference)this.readingInference--;else this.readingControl--;}
       const id=crypto.randomUUID();
       const deadline=Math.min(Date.now()+90_000,Number(request.headers.get("X-Bridge-Deadline"))||Date.now()+90_000);
-      const work={id,path,method:request.method,authorization,deadline,request_id:requestId};
+      // Only the generation lookup carries a (validated) query string to the device.
+      const workPath=path==="/api/v1/generation"?path+new URL(request.url).search:path;
+      const work={id,path:workPath,method:request.method,authorization,deadline,request_id:requestId};
       const head=JSON.stringify(work);
       const parts=[encoder.encode(head.slice(0,-1)+',"body":"'),...body.parts,encoder.encode('"}')];
       const size=parts.reduce((total,part)=>total+part.byteLength,0);

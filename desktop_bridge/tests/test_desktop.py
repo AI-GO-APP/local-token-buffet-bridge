@@ -58,7 +58,7 @@ def test_standard_paths_and_metadata(system):
 
 
 @pytest.mark.parametrize("field,value",[("temperature",.1),("max_tokens",10),("stream",True),("tools",[]),
-    ("tool_choice","auto"),("seed",1),("top_p",.9),("provider",{"order":["other"]}),("plugins",[]),("unknown",True)])
+    ("tool_choice","auto"),("seed",1),("top_p",.9),("logprobs",True),("plugins",[{"id":"web"}]),("unknown",True)])
 def test_unsupported_explicit_and_no_inference(system,field,value):
     store,rt,api,key,calls=system
     status,body=request(api,key,{**BASE,field:value})
@@ -181,10 +181,12 @@ def test_response_format_failure_is_not_success(system):
     assert status==502 and result["error"]["metadata"]["error_type"]=="invalid_structured_output"
 
 
-def test_claude_history_rejected_and_codex_preserved(system):
+def test_claude_history_serialized_and_codex_preserved(system):
     s,rt,api,key,calls=system
     history={"messages":[{"role":"user","content":"a"},{"role":"assistant","content":"b"},{"role":"user","content":"c"}]}
-    assert request(api,key,{**history,'model':'anthropic/claude-haiku-4.5'})[0]==400
+    # D-52: Claude has no native history injection; one serialized user turn carries the conversation.
+    assert request(api,key,{**history,'model':'anthropic/claude-haiku-4.5'})[0]==200
+    assert len(calls[-1].messages)==1 and '"conversation"' in calls[-1].messages[0]["parts"][0]["text"]
     assert request(api,key,{**history,"model":"openai/gpt-6-astra"})[0]==200
     assert len(calls[-1].messages)==3
 

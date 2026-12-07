@@ -13,7 +13,8 @@ from urllib.parse import urlsplit
 
 import certifi
 
-COST_HEADERS = ('X-Bridge-Cost-Source', 'X-Bridge-Pricing-Model', 'X-Bridge-Pricing-Fetched-At')
+COST_HEADERS = ('X-Bridge-Cost-Source', 'X-Bridge-Pricing-Model', 'X-Bridge-Pricing-Fetched-At',
+                'X-Generation-Id', 'X-Bridge-Ignored-Parameters')
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

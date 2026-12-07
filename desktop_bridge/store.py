@@ -24,6 +24,8 @@ DEFAULTS = {"port": 8920, "accepting": True, "retention_days": 30, "timeout_s": 
             "public_url": "", "default_model": DEFAULT_MODELS[1]["id"], "models": DEFAULT_MODELS,
             "claude_path": "", "codex_path": "", "tunnel_kind": "none", "tunnel_name": "", "relay_enabled":False}
 DEFAULTS.update(device_id="",cloudflare_account_id="",cloudflare_worker_name="")
+# D-51: "strict" answers 400 for parameters without a CLI equivalent; "openrouter" drops and reports them.
+DEFAULTS.update(parameter_policy="strict")
 LOG_COLUMNS = ("id", "key_id", "model", "provider", "created_ts", "started_ts", "finished_ts",
                "status", "http_status", "error_code", "duration_ms", "input_bytes", "output_bytes",
                "prompt_tokens", "completion_tokens", "cost_usd", "pricing_model", "pricing_fetched_ts", "cached_tokens", "cache_write_tokens", "reasoning_tokens",

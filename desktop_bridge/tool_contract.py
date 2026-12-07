@@ -35,8 +35,32 @@ def _detach_images(messages):
     return out,images
 
 
+def _normalize(messages,tools):
+    """OpenRouter-compatible fields with no tool-mode meaning (D-51): message name, cache_control
+    breakpoints and text-only part lists. Images stay as parts for _detach_images."""
+    if isinstance(tools,list):
+        tools=[{k:v for k,v in t.items() if k!='cache_control'} if isinstance(t,dict) else t for t in tools]
+        tools=[{**t,'function':{k:v for k,v in t['function'].items() if k!='cache_control'}}
+               if isinstance(t,dict) and isinstance(t.get('function'),dict) else t for t in tools]
+    if not isinstance(messages,list):return messages,tools
+    out=[]
+    for m in messages:
+        if not isinstance(m,dict):
+            out.append(m);continue
+        m={k:v for k,v in m.items() if k!='name'}
+        content=m.get('content')
+        if isinstance(content,list):
+            content=[{k:v for k,v in p.items() if k!='cache_control'} if isinstance(p,dict) else p for p in content]
+            if content and all(isinstance(p,dict) and p.get('type')=='text' and set(p)=={'type','text'} and isinstance(p['text'],str) for p in content):
+                content='\n'.join(p['text'] for p in content)
+            m['content']=content
+        out.append(m)
+    return out,tools
+
+
 def proposal_request(body):
-    tools=body.get('tools')
+    messages,tools=_normalize(body.get('messages'),body.get('tools'))
+    body={**body,'messages':messages,'tools':tools}
     if not isinstance(tools,list) or not 1<=len(tools)<=256:
         raise BridgeError(400,'unsupported_parameter','tools 必須是非空函式陣列。','tools')
     choice=body.get('tool_choice','auto')
