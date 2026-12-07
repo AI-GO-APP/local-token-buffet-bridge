@@ -68,7 +68,9 @@ def adopt(manifest, directory):
             'data_dir': str(selected), 'device_id': store.get('device_id')})
         install_root = Path(sys.executable).resolve().parent.parent
         if getattr(sys, 'frozen', False) and (install_root / 'Update.exe').is_file():
-            atomic_json(install_root / 'windows-profile.json', {'pack_id':config()['pack_id'], 'data_dir':str(selected)})
+            from .windows_release import binding_paths
+            for binding in binding_paths(config()):
+                atomic_json(binding, {'pack_id':config()['pack_id'], 'data_dir':str(selected)})
         return {'adopted': True, 'device_id': store.get('device_id'), 'data_dir': str(selected)}
     finally:
         store.close()

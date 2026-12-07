@@ -143,8 +143,12 @@ def run(directory, claude, pause=True):
     if pause:
         say("\n按 Enter 關閉視窗…")
         try:
-            with open("CONIN$", "r") as stdin: stdin.readline()
-        except OSError:
+            import msvcrt
+            # Keys pressed during the sign-in (an Enter for Claude Code's prompt) are still queued;
+            # drop them so the result stays on screen until the owner presses a key now.
+            while msvcrt.kbhit(): msvcrt.getwch()
+            while msvcrt.getwch() not in "\r\n": pass
+        except (ImportError, OSError):
             pass
     out.close()
     return 0 if token else 1

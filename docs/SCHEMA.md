@@ -136,7 +136,7 @@ D-55：`GET /api/v1/key` 的終身用量來源之一。收據依 `retention_days
 | openrouter-pricing.json | 公開模型牌價、來源與 fetched_at；`models` 為計費用價目，`listings` 為模型列表原樣價目（D-55，舊檔沒有時下次列模型即刷新）；TTL 900 秒；沒有推論內容 |
 | 配對 DPAPI 檔 | DEVICE_KEY，綁定目前 Windows 使用者；不是 client KEY；不入 repo 或安裝包 |
 | windows-control.dpapi | 本次啟動的管理 owner 憑證；不在報告中輸出 token／fragment URL |
-| windows-profile.json | 安裝根綁定既有 data-dir，避免更新改用另一 profile |
+| windows-profile.json | 安裝根綁定既有 data-dir，避免更新改用另一 profile；D-58 在 `%LOCALAPPDATA%\AIGO LLM Bridge\bindings\<pack_id>.json` 另存一份，Setup 重建安裝根目錄後由它補回 |
 | windows-console.json | 自有 viewer pid、模式與版本；只用於該 profile 的生命週期 |
 | updates/ | 已驗 policy、序號／狀態、pending 收據與 metadata／DPAPI 備份；不備份原始推論內容 |
 | Cloudflare | 安裝者 Worker 設定／DEVICE_KEY secret；KEY digests 與請求結果 RAM 同步，沒有中央 Supabase |

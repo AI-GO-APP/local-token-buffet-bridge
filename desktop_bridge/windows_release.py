@@ -23,18 +23,34 @@ def profile(cfg, explicit=None):
     if explicit:
         return checked(explicit)
     if getattr(sys, 'frozen', False):
-        binding = Path(sys.executable).resolve().parent.parent / 'windows-profile.json'
-        if binding.is_file():
+        installed, kept = binding_paths(cfg)
+        for binding in (installed, kept):
+            if not binding.is_file():
+                continue
             value = json.loads(binding.read_text(encoding='utf-8'))
             if value['pack_id'] != cfg['pack_id']:
                 raise ValueError('Profile binding belongs to another installer.')
-            return checked(value['data_dir'])
+            selected = checked(value['data_dir'])
+            # Setup run over an existing install replaces the install root and drops the
+            # binding there; the copy kept outside it restores the same profile (never a new one).
+            for other in (installed, kept):
+                if other != binding and not other.is_file():
+                    try: atomic_json(other, value)
+                    except OSError: pass
+            return selected
     if cfg['local_probe']:
         if cfg.get('probe_data_dir'):
             return checked(cfg['probe_data_dir'])
         return Path(os.environ['LOCALAPPDATA']) / 'AIGO LLM Bridge Probes' / cfg['pack_id'] / 'data'
     from .paths import default_directory
     return default_directory().resolve()
+
+
+def binding_paths(cfg):
+    """The installed profile binding, and its copy kept outside the replaceable install root."""
+    installed = Path(sys.executable).resolve().parent.parent / 'windows-profile.json'
+    local = Path(os.environ.get('LOCALAPPDATA') or Path.home())
+    return installed, local / 'AIGO LLM Bridge' / 'bindings' / (cfg['pack_id'] + '.json')
 
 
 def stable_entry(name='AIGO-LLM-Bridge.exe'):

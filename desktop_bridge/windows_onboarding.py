@@ -155,7 +155,7 @@ class Onboarding:
                 power = {'enabled': False, 'verified': False, 'code': 'read_failed'}
             return {'required': not bool(value.get('completed_at')), 'completed_at': value.get('completed_at'),
                     'open_requested': self.open_requested,
-                    'job': dict(self.job), 'subscriptions': self.subscriptions, 'accounts': self.accounts,
+                    'job': dict(self.job), 'subscriptions': self.live_subscriptions(), 'accounts': self.accounts,
                     'bound_account': self.store.get('cloudflare_account_id'),
                     'deployment': byo.status(self.store), 'power': power,
                     'verification': value.get('verification'), 'key_id': value.get('key_id')}
@@ -178,6 +178,13 @@ class Onboarding:
                 self.busy.release()
         threading.Thread(target=run, daemon=True, name='windows-onboarding-' + name).start()
         return {'ok': True, 'status': 'running'}
+
+    def live_subscriptions(self):
+        """The latest device-account status (refreshed after a token or login is saved, e.g. by the
+        D-57 setup-token wrapper), else this wizard's own last check."""
+        live = getattr(self.owner, 'auth', None) or {}
+        return {p: bool(live[p]['ready']) if isinstance(live.get(p), dict) and 'ready' in live[p] else self.subscriptions.get(p)
+                for p in ('codex', 'claude')}
 
     def isolated_ready(self, provider):
         """Readiness as inference sees it (D-56): the device Claude token or device Codex account,
