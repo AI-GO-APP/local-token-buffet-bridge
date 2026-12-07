@@ -14,6 +14,7 @@ from desktop_bridge.relay import Relay,read_cloud
 from desktop_bridge.schema_guard import check_schemas,validate_instances
 from desktop_bridge.errors import BridgeError
 from desktop_bridge.store import Store
+from desktop_bridge.tests.isolation_helpers import isolated
 
 
 def test_cli_that_never_reads_large_stdin_cannot_ignore_timeout(tmp_path):
@@ -64,7 +65,7 @@ def test_claude_dynamic_content_is_only_in_stdin(monkeypatch,tmp_path):
     monkeypatch.setattr(providers,'Child',Child)
     monkeypatch.setattr(providers,'status',lambda *_,**kwargs:{'ready':True})
     monkeypatch.setattr(providers,'executable',lambda *_:'synthetic-cli')
-    spec=SimpleNamespace(model={'native':'test'},system=system,schema=schema,effort=None,messages=[{'parts':[{'type':'text','text':'synthetic-user-canary'}]}])
+    spec=isolated(SimpleNamespace(model={'native':'test'},system=system,schema=schema,effort=None,messages=[{'parts':[{'type':'text','text':'synthetic-user-canary'}]}]))
     assert providers.call_claude(spec,{'timeout_s':10},threading.Event(),tmp_path)[0]=='{}'
     assert system in captured['payload'] and schema['description'] in captured['payload']
     assert all(marker not in ' '.join(captured['command']) for marker in (system,schema['description'],'synthetic-user-canary'))

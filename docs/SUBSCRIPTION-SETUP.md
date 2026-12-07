@@ -101,6 +101,13 @@ codex login status
 
 登入、登出或切換方案不會改變此裝置的 URL、device ID 或 client KEY，不需要重新部署 Worker。
 
+依 R-32／D-54，Bridge 推論不使用上面你在自己終端機的登入，而是每把 client KEY 用自己的隔離目錄：
+
+- Claude：在終端機執行 `claude setup-token`，把產生的長效 token 貼到管理台「Claude」的「設定」（或精靈的 Claude 步驟）。所有 KEY 共用這一組 token；token 以 DPAPI／Keychain 保存，不要貼進聊天或 repo。
+- Codex：在管理台 KEY 列表按該 KEY 的「Codex 登入」，於開啟的終端機用 ChatGPT 訂閱登入。每把含 Codex 的 KEY 各登入一次；升級到此版本後既有 KEY 也要各登入一次。
+
+你自己終端機的 Claude／Codex 登入、設定與記憶不受影響，也不會被 Bridge 讀取。
+
 ## 6. 換帳號、換方案或續約
 
 1. 管理台暫停接單，等待進行中的工作完成（`byo_setup.py pause`、`wait-idle`）。

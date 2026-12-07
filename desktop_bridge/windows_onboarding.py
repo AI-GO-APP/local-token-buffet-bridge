@@ -17,6 +17,7 @@ import certifi
 
 from . import byo, providers, secret
 from .handoff import integration
+from .key_profiles import PROBE_ID
 from .windows_release import atomic_json, stable_entry
 
 
@@ -178,8 +179,33 @@ class Onboarding:
         threading.Thread(target=run, daemon=True, name='windows-onboarding-' + name).start()
         return {'ok': True, 'status': 'running'}
 
+    def onboarding_profile(self):
+        """The CLI profile of the key this wizard created, if it may use Codex."""
+        key_id = self.load().get('key_id')
+        key = next((k for k in self.store.keys() if k['id'] == key_id and not k['revoked_ts']
+                    and 'codex' in json.loads(k['providers'])), None)
+        return self.store.key_profile(key['profile_id']) if key else None
+
+    def isolated_ready(self, provider):
+        """Readiness as inference sees it: the shared Claude token, or the wizard key's own Codex login."""
+        if provider == 'claude':
+            profile = self.store.key_profile(PROBE_ID)
+        else:
+            profile = self.onboarding_profile()
+            if profile is None:
+                return False
+        return bool(providers.status(provider, self.store, key_profile=profile)['ready'])
+
+    def open_console(self, name, command, env):
+        previous = self.login_processes.get(name)
+        if previous and previous.poll() is None:
+            return
+        # Only an explicit button runs an official authentication command, never a chat/inference.
+        self.login_processes[name] = subprocess.Popen(command, env=env,
+            creationflags=getattr(subprocess, 'CREATE_NEW_CONSOLE', 0), cwd=self.store.directory)
+
     def refresh(self):
-        self.subscriptions = {p: providers.status(p, self.store)['ready'] for p in ('codex', 'claude')}
+        self.subscriptions = {p: self.isolated_ready(p) for p in ('codex', 'claude')}
         try:
             self.accounts = cloud_accounts(self.store.directory)
         except (byo.SetupError, ValueError, OSError, subprocess.SubprocessError):
@@ -205,24 +231,25 @@ class Onboarding:
             command = byo.wrangler_command() + ['login']
             env = dict(os.environ, WRANGLER_SEND_METRICS='false')
             env.pop('CI', None)
-        else:
-            if providers.status(provider, self.store)['ready']:
-                self.subscriptions[provider] = True
-                return
-            if self.owner.auth_checking:
-                raise ValueError('Wait for the initial login status check.')
-            with self.store.lock:
-                active = self.store.db.execute("select count(*) from requests where status in ('queued','running')").fetchone()[0]
-            if active:
-                raise ValueError('Wait for active requests before logging in.')
-            command = [providers.executable(provider, self.store)] + (['login'] if provider == 'codex' else ['auth', 'login'])
-            env = providers.environment()
-        previous = self.login_processes.get(provider)
-        if previous and previous.poll() is None:
+            return self.open_console(provider, command, env)
+        if self.isolated_ready(provider):
+            self.subscriptions[provider] = True
             return
-        # Only an explicit button runs an official authentication command, never a chat/inference.
-        self.login_processes[provider] = subprocess.Popen(command, env=env,
-            creationflags=getattr(subprocess, 'CREATE_NEW_CONSOLE', 0), cwd=self.store.directory)
+        if self.owner.auth_checking:
+            raise ValueError('Wait for the initial login status check.')
+        with self.store.lock:
+            active = self.store.db.execute("select count(*) from requests where status in ('queued','running')").fetchone()[0]
+        if active:
+            raise ValueError('Wait for active requests before logging in.')
+        if provider == 'codex':
+            # Per-key CLI profiles: Codex signs in inside the wizard key's own profile.
+            profile = self.onboarding_profile()
+            if profile is None:
+                raise ValueError('Create the long-lived key before the Codex login.')
+            return providers.open_codex_login(self.store, profile)
+        # Claude: the owner's own CLI prints a long-lived subscription token, which
+        # the owner pastes back; the owner's own Claude Code login is not changed.
+        self.open_console(provider, [providers.executable('claude', self.store), 'setup-token'], providers.environment())
 
     def prompt(self):
         exe = str(stable_entry('aigo-bridge.exe'))
@@ -280,6 +307,11 @@ class Onboarding:
             if provider not in {'codex', 'claude', 'cloudflare'}:
                 raise ValueError()
             return self.task('login-' + provider, lambda: self.login(provider))
+        if action == 'claude-token':
+            if set(data) != {'token'} or not isinstance(data['token'], str):
+                raise ValueError()
+            secret.save_named(self.store.directory, secret.CLAUDE_TOKEN, data['token'].strip())
+            return self.task('refresh', self.refresh)
         if action == 'prompt':
             return self.prompt()
         if action in {'power', 'power-admin'}:
@@ -347,7 +379,7 @@ class Onboarding:
                     or not self.power.inspect()['verified']):
                     raise ValueError('Complete power, HTTPS verification and key handoff first.')
                 # Login is read-only and checked freshly; quota is established by the actual POST.
-                if not providers.status(model['provider'], self.store)['ready']:
+                if not self.isolated_ready(model['provider']):
                     raise ValueError('Selected subscription is not ready.')
                 value['completed_at'] = time.time()
                 value['completed_version'] = self.owner.release['version']

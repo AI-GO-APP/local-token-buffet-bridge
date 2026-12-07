@@ -188,14 +188,16 @@ def test_first_install_daily_start_update_and_reinstall_are_distinct(wizard, mon
 
 
 def test_ready_subscription_is_never_logged_in_or_logged_out(wizard, monkeypatch):
-    monkeypatch.setattr(onboarding.providers, 'status', lambda *_: {'ready': True})
+    monkeypatch.setattr(onboarding.providers, 'status', lambda *_, **__: {'ready': True})
     monkeypatch.setattr(onboarding.subprocess, 'Popen', lambda *_a, **_k: pytest.fail('must not change a ready login'))
-    wizard.login('codex')
+    # Per-key CLI profiles: Codex signs in inside the wizard key's profile, so it waits for that key.
+    with pytest.raises(ValueError):
+        wizard.login('codex')
     wizard.login('claude')
 
 
 def test_unready_subscription_with_active_requests_cannot_start_login(wizard, monkeypatch):
-    monkeypatch.setattr(onboarding.providers, 'status', lambda *_: {'ready': False})
+    monkeypatch.setattr(onboarding.providers, 'status', lambda *_, **__: {'ready': False})
     wizard.store.insert_request({'id': 'active', 'status': 'running'})
     with pytest.raises(ValueError):
         wizard.login('codex')
@@ -228,7 +230,7 @@ def test_unverified_http_and_forged_handoff_cannot_complete(wizard):
 
 def test_full_workflow_persists_metadata_only_and_bypasses_daily_wizard(wizard, monkeypatch):
     monkeypatch.setattr(onboarding.secret, 'load', lambda *_: 'synthetic-device-secret')
-    monkeypatch.setattr(onboarding.providers, 'status', lambda *_: {'ready': True})
+    monkeypatch.setattr(onboarding.providers, 'status', lambda *_, **__: {'ready': True})
     monkeypatch.setattr(onboarding, 'verify', lambda *_: {'success': True, 'http_status': 200, 'cost_usd': .012345, 'code': 'ok'})
     wizard.store.set('public_url', 'https://synthetic.example.invalid')
     wizard.power.apply(consent=True)
@@ -280,7 +282,7 @@ def test_install_hook_creates_new_install_id_only_on_install(tmp_path, monkeypat
 
 
 def test_reinstall_can_deliver_same_existing_key_after_real_verification(wizard, monkeypatch):
-    monkeypatch.setattr(onboarding.providers, 'status', lambda *_: {'ready': True})
+    monkeypatch.setattr(onboarding.providers, 'status', lambda *_, **__: {'ready': True})
     monkeypatch.setattr(onboarding, 'verify', lambda *_: {'success': True, 'cost_usd': 0, 'code': 'ok'})
     wizard.store.set('public_url', 'https://same.example.invalid')
     kid, key = wizard.store.create_key('original-saved-key')
@@ -322,7 +324,7 @@ def test_admin_actions_require_explicit_consent(wizard):
 def test_externally_deployed_same_profile_restarts_relay_once(wizard, monkeypatch):
     calls = []
     wizard.owner.relay = SimpleNamespace(stop=lambda: calls.append('stop'), start=lambda: calls.append('start'))
-    monkeypatch.setattr(onboarding.providers, 'status', lambda *_: {'ready': True})
+    monkeypatch.setattr(onboarding.providers, 'status', lambda *_, **__: {'ready': True})
     monkeypatch.setattr(onboarding, 'cloud_accounts', lambda *_: [])
     wizard.store.set('public_url', 'https://external-ide.example.invalid')
     wizard.store.set('relay_enabled', True)
@@ -342,7 +344,7 @@ def test_cli_can_reopen_completed_setup_once_without_resetting_install(wizard):
 
 
 def test_delivered_model_and_native_mapping_must_match_actual_verification(wizard, monkeypatch):
-    monkeypatch.setattr(onboarding.providers, 'status', lambda *_: {'ready': True})
+    monkeypatch.setattr(onboarding.providers, 'status', lambda *_, **__: {'ready': True})
     monkeypatch.setattr(onboarding, 'verify', lambda *_: {'success': True, 'cost_usd': 0, 'code': 'ok'})
     wizard.store.set('public_url', 'https://same.example.invalid')
     _, key = wizard.store.create_key('original-saved-key')

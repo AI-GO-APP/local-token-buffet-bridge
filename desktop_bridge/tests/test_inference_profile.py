@@ -15,11 +15,12 @@ from desktop_bridge.errors import BridgeError
 from desktop_bridge.execution_budget import Budget, scope
 from desktop_bridge.store import Store
 from desktop_bridge.warm_pool import SingleUsePool
+from desktop_bridge.tests.isolation_helpers import isolated
 
 
 def spec():
-    return Inference({'id':'alias','provider':'codex','native':'gpt-6.1-sol'},
-        [{'role':'user','parts':[{'type':'text','text':'synthetic'}]}], 'caller system', None, 'text', None)
+    return isolated(Inference({'id':'alias','provider':'codex','native':'gpt-6.1-sol'},
+        [{'role':'user','parts':[{'type':'text','text':'synthetic'}]}], 'caller system', None, 'text', None))
 
 
 def verified_config():
@@ -128,7 +129,7 @@ class FakeSession:
 
 def test_caller_system_history_and_order_survive_without_bridge_prefix(monkeypatch):
     monkeypatch.setattr(p,'availability',lambda *_:'verified')
-    monkeypatch.setattr(providers,'inference_status',lambda *_:{'ready':True})
+    monkeypatch.setattr(providers,'inference_status',lambda *_,**__:{'ready':True})
     s=FakeSession(p.MINIMAL)
     value=replace(spec(),messages=[{'role':'user','parts':[{'type':'text','text':'prior user'}]},
         {'role':'assistant','parts':[{'type':'text','text':'prior answer'}]},*spec().messages])
@@ -143,7 +144,7 @@ def test_caller_system_history_and_order_survive_without_bridge_prefix(monkeypat
 
 def test_wrong_session_profile_is_closed_without_a_turn(monkeypatch):
     monkeypatch.setattr(p,'availability',lambda *_:'verified')
-    monkeypatch.setattr(providers,'inference_status',lambda *_:{'ready':True})
+    monkeypatch.setattr(providers,'inference_status',lambda *_,**__:{'ready':True})
     s=FakeSession(p.STANDARD)
     with pytest.raises(BridgeError):
         providers.call_codex(spec(),{'timeout_s':3},threading.Event(),'/synthetic',session=s,profile=p.Profile(p.MINIMAL,'verified'))

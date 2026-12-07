@@ -55,6 +55,51 @@ def load(directory,*,pending=False):
     return protect(path.read_bytes(),decrypt=True).decode()
 
 
+CLAUDE_TOKEN = "claude-oauth-token"
+
+
+def _named_account(directory, name):
+    from .keychain import account
+    return account(directory)[:-len(b".active")]+b"."+name.encode()
+
+
+def named_path(directory, name):
+    if name != CLAUDE_TOKEN: raise ValueError("Unknown credential")
+    return Path(directory)/(name+".dpapi")
+
+
+def save_named(directory, name, value):
+    """Store the shared `claude setup-token` the owner pasted; DPAPI/Keychain only."""
+    path = named_path(directory, name)
+    if not isinstance(value, str) or not 20 <= len(value) <= 1024 or any(c.isspace() for c in value):
+        raise ValueError("Token 格式無效。")
+    if uses_keychain():
+        from .keychain import Keychain
+        Keychain().put(_named_account(directory, name), value)
+        return
+    temporary = path.with_suffix(".tmp")
+    temporary.write_bytes(protect(value.encode()))
+    os.replace(temporary, path)
+
+
+def load_named(directory, name):
+    path = named_path(directory, name)
+    if uses_keychain():
+        from .keychain import Keychain
+        return Keychain().get(_named_account(directory, name)) or ""
+    if not path.exists(): return ""
+    return protect(path.read_bytes(), decrypt=True).decode()
+
+
+def delete_named(directory, name):
+    path = named_path(directory, name)
+    if uses_keychain():
+        from .keychain import Keychain
+        Keychain().delete(_named_account(directory, name))
+    else:
+        path.unlink(missing_ok=True)
+
+
 def commit_pending(directory):
     if uses_keychain():
         from .keychain import Keychain,account

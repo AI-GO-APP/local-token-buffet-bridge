@@ -20,6 +20,7 @@ class Entry:
     ready_at: float = 0
     state: str = 'starting'
     profile: str = 'standard'
+    home: object = None  # Key profile owning this root; None only for key-less prewarm.
 
 
 class StartupCancel:
@@ -71,8 +72,8 @@ class SingleUsePool:
                 'idle_profiles': {p: sum(e.state == 'idle' and e.profile == p for e in self.entries)
                                   for p in sorted({e.profile for e in self.entries})}}
 
-    def _reserve(self, generation, profile='standard'):
-        entry = Entry(generation, profile=profile)
+    def _reserve(self, generation, profile='standard', home=None):
+        entry = Entry(generation, profile=profile, home=home)
         self.entries.add(entry)
         self.peak = max(self.peak, len(self.entries))
         return entry
@@ -99,8 +100,9 @@ class SingleUsePool:
     def _create(self, entry, cancel, deadline):
         try:
             args = (StartupCancel(cancel, self.stop_event), min(deadline, time.monotonic() + 3))
-            entry.resource = (self.profile_factory(*args, entry.profile) if self.profile_factory
-                              else self.factory(*args))
+            owner = {} if entry.home is None else {'home': entry.home}
+            entry.resource = (self.profile_factory(*args, entry.profile, **owner) if self.profile_factory
+                              else self.factory(*args, **owner))
             if prepare := getattr(entry.resource, 'prepare', None):
                 prepare(*args)
             with self.condition:
@@ -169,7 +171,7 @@ class SingleUsePool:
                 self.condition.wait(.05)
 
     @contextmanager
-    def lease(self, cancel, deadline, *, cold_only=False, allow_paused=False, profile='standard'):
+    def lease(self, cancel, deadline, *, cold_only=False, allow_paused=False, profile='standard', home=None):
         if profile not in {'standard', 'codex-chat-minimal-v1'} or (profile != 'standard' and not self.profile_factory):
             raise ValueError('Unsupported CLI profile.')
         entry = None
@@ -192,7 +194,8 @@ class SingleUsePool:
                             candidate.state = 'retiring'
                             stale.append(candidate)
                             continue
-                        if cold_only or candidate.profile != profile:
+                        # Never hand one key's root (home, login, workspace) to another key.
+                        if cold_only or candidate.profile != profile or candidate.home != home:
                             continue
                         entry = candidate
                         entry.state = 'active'
@@ -206,7 +209,7 @@ class SingleUsePool:
                             mismatch.state = 'retiring'
                             stale.append(mismatch)
                     if entry is None and not stale and len(self.entries) < self.limit:
-                        entry = self._reserve(generation, profile)
+                        entry = self._reserve(generation, profile, home)
                         self.cold += 1
                     if entry is None and not stale:
                         self.condition.wait(min(.05, max(.001, deadline - time.monotonic())))

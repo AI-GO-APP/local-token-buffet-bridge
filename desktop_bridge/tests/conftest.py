@@ -14,6 +14,7 @@ def deterministic_public_catalog(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_real_cli_discovery(monkeypatch):
     monkeypatch.setattr('desktop_bridge.model_catalog.providers.model_snapshot',
-        lambda p,s: {'ready': True, 'models': ['gpt-6-astra','gpt-6.1-sol'] if p=='codex' else None,
+        lambda p,s,key_profile=None: {'ready': True, 'models': ['gpt-6-astra','gpt-6.1-sol'] if p=='codex' else None,
                      'source': 'cli_catalog' if p=='codex' else 'registration'})
-    monkeypatch.setattr('desktop_bridge.model_catalog.providers.auth_generation', lambda p,s: 'test-account-'+p)
+    monkeypatch.setattr('desktop_bridge.model_catalog.providers.auth_generation',
+        lambda p,s,key_profile=None: 'test-account-'+p)

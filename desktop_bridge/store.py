@@ -18,6 +18,10 @@ DEFAULT_MODELS = [
 ]
 from .capacity import STANDARD_CONCURRENCY, DEFAULT_KEY_RPM
 from .execution_budget import TIMING_COLUMNS, LEASE_COLUMNS, PROFILE_COLUMNS
+from . import key_profiles
+
+KEY_INSERT = ("insert into api_keys (id,label,prefix,digest,created_ts,revoked_ts,providers,rpm,profile_id) "
+              "values (?,?,?,?,?,null,?,?,?)")
 
 DEFAULTS = {"port": 8920, "accepting": True, "retention_days": 30, "timeout_s": 180, "inference_workers": STANDARD_CONCURRENCY,
             "inference_pending": STANDARD_CONCURRENCY, "inference_resident": 0,
@@ -70,13 +74,19 @@ class Store:
                           *((name,'text') for name in PROFILE_COLUMNS)):
             if name not in columns:self.db.execute(f'alter table requests add column {name} {kind}')
         self.db.execute("create unique index if not exists request_dedupe on requests(key_id,client_request_id) where client_request_id is not null")
+        # Each key owns an isolated CLI profile; rotation carries profile_id over.
+        if 'profile_id' not in {row[1] for row in self.db.execute('pragma table_info(api_keys)')}:
+            self.db.execute('alter table api_keys add column profile_id text')
+        self.db.execute('update api_keys set profile_id=id where profile_id is null')
         # Installation identity belongs to this device profile, never to a CLI login.
         self.db.execute("insert or ignore into settings values ('device_id',?)",(json.dumps(uuid.uuid4().hex),))
         # A restart never replays an unknown request: no request bodies are on disk.
         if startup:
             self.db.execute("update requests set status='interrupted',http_status=503,error_code='process_restarted',finished_ts=? where status in ('queued','running')", (time.time(),))
         self.db.commit()
-        if startup: self.prune()
+        if startup:
+            self.prune()
+            key_profiles.prune(self.directory, self.active_profiles())
 
     def get(self, name):
         with self.lock:
@@ -101,17 +111,24 @@ class Store:
         kid = uuid.uuid4().hex
         token = "sk-br-" + secrets.token_hex(4) + "-" + secrets.token_urlsafe(32)
         with self.lock:
-            self.db.execute("insert into api_keys values (?,?,?,?,?,null,?,?)",
-                            (kid, label, token[:15], hashlib.sha256(token.encode()).hexdigest(), time.time(), json.dumps(providers), int(rpm)))
+            self.db.execute(KEY_INSERT, (kid, label, token[:15], hashlib.sha256(token.encode()).hexdigest(), time.time(),
+                                         json.dumps(providers), int(rpm), uuid.uuid4().hex))
             self.db.commit()
         return kid, token
+
+    def active_profiles(self):
+        with self.lock:
+            return {r[0] for r in self.db.execute("select profile_id from api_keys where revoked_ts is null")}
+
+    def key_profile(self, profile_id):
+        return key_profiles.KeyProfile(self.directory, profile_id)
 
     def authenticate(self, token):
         if not token or len(token) > 256:
             return None
         digest = hashlib.sha256(token.encode()).hexdigest()
         with self.lock:
-            row = self.db.execute("select id,label,prefix,providers,rpm from api_keys where digest=? and revoked_ts is null", (digest,)).fetchone()
+            row = self.db.execute("select id,label,prefix,providers,rpm,profile_id from api_keys where digest=? and revoked_ts is null", (digest,)).fetchone()
         if not row:
             return None
         out = dict(row)
@@ -120,12 +137,15 @@ class Store:
 
     def keys(self):
         with self.lock:
-            return [dict(r) for r in self.db.execute("select id,label,prefix,created_ts,revoked_ts,providers,rpm from api_keys order by created_ts desc")]
+            return [dict(r) for r in self.db.execute("select id,label,prefix,created_ts,revoked_ts,providers,rpm,profile_id from api_keys order by created_ts desc")]
 
     def revoke(self, kid):
         with self.lock:
+            row = self.db.execute("select profile_id from api_keys where id=? and revoked_ts is null", (kid,)).fetchone()
             self.db.execute("update api_keys set revoked_ts=? where id=? and revoked_ts is null", (time.time(), kid))
             self.db.commit()
+            # Running children may still hold files; startup prune retries.
+            if row and row[0] not in self.active_profiles(): key_profiles.remove(self.directory, row[0])
 
     def rotate(self, kid):
         with self.lock:
@@ -136,7 +156,8 @@ class Store:
             token = "sk-br-" + secrets.token_hex(4) + "-" + secrets.token_urlsafe(32)
             new_id = uuid.uuid4().hex
             with self.db:
-                self.db.execute("insert into api_keys values (?,?,?,?,?,null,?,?)", (new_id, row["label"], token[:15], hashlib.sha256(token.encode()).hexdigest(), time.time(), row["providers"], row["rpm"]))
+                self.db.execute(KEY_INSERT, (new_id, row["label"], token[:15], hashlib.sha256(token.encode()).hexdigest(), time.time(),
+                                             row["providers"], row["rpm"], row["profile_id"]))
                 self.db.execute("update api_keys set revoked_ts=? where id=?", (time.time(), kid))
         return new_id, token
 

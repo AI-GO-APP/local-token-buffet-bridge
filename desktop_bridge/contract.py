@@ -32,6 +32,7 @@ class Inference:
     tool_proposals: bool = False
     tool_schemas: dict | None = None
     generated_schema: bool = False
+    key_profile: object | None = None  # The caller key's isolated CLI profile, set at execution.
 
 
 def validate(body, settings, caller):

@@ -63,17 +63,20 @@ function render() {
   const transport = state.settings.relay_enabled ? `雲端轉接：${state.relay}` : state.settings.tunnel_name ? `Tunnel：${state.tunnel}` : state.settings.public_url ? "已設定網址 · 尚未啟用連線方式" : "僅限本機 · 尚未設定公開入口";
   $("transport-state").textContent = transport;
   for (const provider of ["claude","codex"]) {
-    const auth = state.auth[provider], el = $(`${provider}-status`);
-    el.className = `badge ${auth?.ready ? "" : auth ? "warning" : "neutral"}`;
-    el.textContent = auth ? auth.ready ? "已登入" : "未就緒" : "檢查中";
+    const auth = state.auth[provider], el = $(`${provider}-status`), checked = auth && "ready" in auth;
+    el.className = `badge ${auth?.ready ? "" : checked ? "warning" : "neutral"}`;
+    el.textContent = !checked ? "檢查中" : auth.ready ? "已就緒" : "未就緒";
   }
+  if (state.auth.claude && !state.auth.claude.token_set) { $("claude-status").className = "badge warning"; $("claude-status").textContent = "未設定 token"; }
+  const codexKeys = Object.values(state.auth.codex?.keys || {});
+  if (codexKeys.length) $("codex-status").textContent = `${codexKeys.filter(Boolean).length} / ${codexKeys.length} 把已登入`;
   $("refresh-auth").textContent = state.auth_checking ? "檢查中…" : "重新檢查 ↻";
   $("refresh-auth").disabled = state.auth_checking;
   $("pause").textContent = state.accepting ? "暫停接單" : "恢復接單";
   $("runtime-note").textContent = `${state.accepting ? "本機服務接受請求中" : "已暫停接受新請求"} · 連接埠 ${state.local_port}`;
   updateHTML("recent-logs", logTable(state.logs));
   $("key-total").textContent = `${keys.length} 把有效 / 共 ${state.keys.length} 把`;
-  updateHTML("keys-list", state.keys.length ? `<table><thead><tr><th>名稱</th><th>金鑰</th><th>來源</th><th>每分鐘上限</th><th>狀態</th><th>建立時間</th><th>操作</th></tr></thead><tbody>${state.keys.map(k => `<tr><td>${esc(k.label)}</td><td class="model">${esc(k.prefix)}…</td><td>${esc(JSON.parse(k.providers).join(" / "))}</td><td>${k.rpm}</td><td>${badge(k.revoked_ts ? "已撤銷" : "有效", k.revoked_ts ? "neutral" : "")}</td><td>${date(k.created_ts)}</td><td><div class="row-actions">${k.revoked_ts ? "—" : `<button class="text-button" data-key-action="rotate" data-key="${esc(k.id)}">輪替</button><button class="text-button danger" data-key-action="revoke" data-key="${esc(k.id)}">撤銷</button>`}</div></td></tr>`).join("")}</tbody></table>` : empty("尚未建立 API 金鑰", "為你的第一個服務建立專屬金鑰，設定可用來源與請求上限。", '<button class="primary compact" id="empty-create">＋ 建立金鑰</button>'));
+  updateHTML("keys-list", state.keys.length ? `<table><thead><tr><th>名稱</th><th>金鑰</th><th>來源</th><th>每分鐘上限</th><th>狀態</th><th>Codex 登入</th><th>建立時間</th><th>操作</th></tr></thead><tbody>${state.keys.map(k => `<tr><td>${esc(k.label)}</td><td class="model">${esc(k.prefix)}…</td><td>${esc(JSON.parse(k.providers).join(" / "))}</td><td>${k.rpm}</td><td>${badge(k.revoked_ts ? "已撤銷" : "有效", k.revoked_ts ? "neutral" : "")}</td><td>${codexCell(k)}</td><td>${date(k.created_ts)}</td><td><div class="row-actions">${k.revoked_ts ? "—" : `<button class="text-button" data-key-action="rotate" data-key="${esc(k.id)}">輪替</button><button class="text-button danger" data-key-action="revoke" data-key="${esc(k.id)}">撤銷</button>`}</div></td></tr>`).join("")}</tbody></table>` : empty("尚未建立 API 金鑰", "為你的第一個服務建立專屬金鑰，設定可用來源與請求上限。", '<button class="primary compact" id="empty-create">＋ 建立金鑰</button>'));
   $("relay-detail").textContent = state.relay; $("tunnel-detail").textContent = state.tunnel;
   renderIntegration();
   const pool = state.warm_pool || {}, supported = (state.warm_supported_providers || []).includes("codex");
@@ -124,10 +127,22 @@ function createKey() {
   modal("建立 API 金鑰", '<form id="key-form" class="modal-form"><p>用服務名稱識別金鑰，例如「內部客服」或「開發環境」。</p><label>服務名稱<input name="label" maxlength="60" required placeholder="輸入服務名稱" autofocus></label><fieldset><legend>允許的模型來源</legend><label class="check-label"><input name="claude" type="checkbox" checked> Claude</label><label class="check-label"><input name="codex" type="checkbox" checked> Codex</label></fieldset><label>每分鐘請求上限<input name="rpm" type="number" min="1" max="600" value="600" required><small>標準容量為全機最多受理 64 筆（含內部排隊），Claude／Codex 共用。</small></label><p id="modal-error" class="inline-error" role="alert"></p><button class="primary" type="submit">建立金鑰</button></form>');
   $("key-form").addEventListener("submit", e => { e.preventDefault(); const f = e.target; modalRun(f.querySelector("button"), async () => { const selected = ["claude","codex"].filter(p => f.elements[p].checked); if (!selected.length) throw new Error("請至少選取一個模型來源。"); const result = await api("/manage/keys/create", {label:f.elements.label.value, providers:selected, rpm:Number(f.elements.rpm.value)}); showToken(result.token,selected); await refresh(); }); });
 }
+function codexCell(k) {
+  if (k.revoked_ts || !JSON.parse(k.providers).includes("codex")) return "—";
+  const ready = state.auth.codex?.keys?.[k.id];
+  return `${badge(ready === undefined ? "檢查中" : ready ? "已登入" : "未登入", ready ? "" : ready === undefined ? "neutral" : "warning")} <button class="text-button" data-key-action="codex-login" data-key="${esc(k.id)}">${ready ? "重新登入" : "登入"}</button>`;
+}
+function claudeToken() {
+  modal("Claude 長效 token", '<form id="claude-token-form" class="modal-form"><p>在終端機執行 <code>claude setup-token</code>，用 Claude 訂閱帳號完成授權後，把輸出的 token 貼到這裡。Token 以 Windows DPAPI／macOS Keychain 加密保存；所有金鑰共用這個憑證，但各自有獨立的設定與工作目錄，不會使用或改動你本機 Claude Code 的登入。</p><label>Token<input name="token" type="password" autocomplete="off" spellcheck="false" required></label><p id="modal-error" class="inline-error" role="alert"></p><div class="modal-actions"><button type="button" id="clear-claude-token" class="secondary danger">移除 token</button><button type="submit" class="primary">儲存</button></div></form>');
+  $("claude-token-form").addEventListener("submit", e => { e.preventDefault(); modalRun(e.target.querySelector('[type="submit"]'), async () => { await api("/manage/claude-token", {token:e.target.elements.token.value}); closeModal(); toast("Claude token 已保存，正在重新檢查。"); await refresh(); }); });
+  $("clear-claude-token").addEventListener("click", e => modalRun(e.currentTarget, async () => { await api("/manage/claude-token", {clear:true}); closeModal(); toast("Claude token 已移除。"); await refresh(); }));
+}
+$("set-claude-token").addEventListener("click", claudeToken);
 $("create-key").addEventListener("click", createKey);
 $("keys-list").addEventListener("click", e => {
   if (e.target.closest("#empty-create")) return createKey();
   const button = e.target.closest("[data-key-action]"); if (!button) return;
+  if (button.dataset.keyAction === "codex-login") return run(button, async () => { await api("/manage/keys/codex-login", {id:button.dataset.key}); toast("已開啟這把金鑰專屬的 Codex 登入視窗。完成後按「重新檢查」。"); });
   const key = state.keys.find(k => k.id === button.dataset.key), rotate = button.dataset.keyAction === "rotate";
   confirmation(rotate ? "輪替 API 金鑰" : "撤銷 API 金鑰", `「${key.label}」的舊金鑰將立即失效，排隊與執行中的工作也會取消。${rotate ? "請同步更新呼叫服務的新金鑰。" : "此操作無法復原。"}`, rotate ? "確認輪替" : "確認撤銷", async () => { const result = await api(`/manage/keys/${rotate ? "rotate" : "revoke"}`, {id:key.id}); if (rotate) showToken(result.token,JSON.parse(key.providers)); else { closeModal(); toast("金鑰已撤銷"); } await refresh(); });
 });

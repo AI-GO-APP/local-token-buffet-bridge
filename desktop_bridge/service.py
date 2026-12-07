@@ -47,6 +47,7 @@ class Task:
     enqueued: float | None = None
     disconnected: object = None
     routing: dict = field(default_factory=dict)
+    key_profile: object = None  # The caller key's isolated CLI profile.
 
 
 class Runtime:
@@ -75,16 +76,21 @@ class Runtime:
         self.validate_resident(resident,workers)
         if resident and sys.platform != 'darwin':
             raise ValueError('Resident CLI currently requires macOS.')
+        # A prewarmed CLI would start before the caller's key is known, so it could
+        # not live in that key's isolated profile. Per-key profiles therefore run
+        # every Codex root cold (still counted by the pool); a stored resident
+        # setting is kept but not applied.
+        resident=0
         self.cli_pool=None
         if runner is None:
             from .warm_pool import SingleUsePool
             from .warm_runtime import CodexResource
             from .inference_profile import resident_profiles
-            self.cli_pool=SingleUsePool(lambda cancel,deadline: CodexResource(store,cancel,deadline),
+            self.cli_pool=SingleUsePool(lambda cancel,deadline,**owner: CodexResource(store,cancel,deadline,**owner),
                 lambda:providers.auth_generation('codex',store),target=resident,limit=workers,
                 paused=not store.get('accepting'),refill_allowed=self._can_refill,
-                profile_factory=lambda cancel,deadline,profile: (CodexResource(store,cancel,deadline)
-                    if profile == 'standard' else CodexResource(store,cancel,deadline,profile=profile)),
+                profile_factory=lambda cancel,deadline,profile,**owner: (CodexResource(store,cancel,deadline,**owner)
+                    if profile == 'standard' else CodexResource(store,cancel,deadline,profile=profile,**owner)),
                 resident_profiles=lambda:resident_profiles(store,self.stop_event))
         self.monitor=threading.Thread(target=self._monitor,daemon=True,name='bridge-queue-monitor')
         self.monitor.start()
@@ -115,13 +121,15 @@ class Runtime:
                     'relay_transport': self.relay.snapshot() if getattr(self,'relay',None) else None,
                     'claude_metadata_rechecks': self.status_reads.snapshot(),
                     'warm_pool':self.cli_pool.snapshot() if self.cli_pool else {'resident_target':0,'idle':0,'total':0},
-                    'warm_supported_providers':['codex'] if sys.platform=='darwin' else []}
+                    # Per-key CLI profiles: no key-less prewarmed CLI on any platform.
+                    'warm_supported_providers':[]}
 
     def configure_capacity(self,workers,pending,resident=None):
         self.validate_capacity(workers,pending)
         if resident is None:resident=self.store.get('inference_resident')
         self.validate_resident(resident,workers)
         if resident and sys.platform!='darwin':raise ValueError('Resident CLI requires macOS.')
+        if resident:raise ValueError('Per-key CLI profiles cannot prewarm a CLI before the caller key is known.')
         with self.condition:
             if self.stopped or self.store.get('accepting') or any(not t.done.is_set() for t in self.tasks.values()):
                 raise ValueError('Pause and drain before changing inference capacity.')
@@ -267,7 +275,8 @@ class Runtime:
             rid=uuid.uuid4().hex
             seconds=min(self.store.get('timeout_s'),90 if synchronous else float('inf'))
             fixed_deadline=min(deadline if deadline is not None else float('inf'),time.time()+seconds)
-            task=Task(rid,caller['id'],time.time(),deadline=fixed_deadline,protocol=protocol,disconnected=disconnected)
+            task=Task(rid,caller['id'],time.time(),deadline=fixed_deadline,protocol=protocol,disconnected=disconnected,
+                      key_profile=self.key_profile(caller))
             task.budget=Budget(time.monotonic()+max(0,fixed_deadline-time.time()),task.cancel)
             try:
                 self.store.insert_request({"id":rid,"key_id":caller["id"],
@@ -317,9 +326,15 @@ class Runtime:
             key=self.store.db.execute("select revoked_ts from api_keys where id=?",(task.key_id,)).fetchone()
         if key is None or key[0] is not None: raise BridgeError(401,"authentication","API key 已撤銷。")
 
+    def key_profile(self,caller):
+        profile_id=caller.get('profile_id') if isinstance(caller,dict) else None
+        return self.store.key_profile(profile_id) if profile_id else None
+
     def run_call(self,task,spec,quote,deadline,generation):
         self.check_execution(task,deadline)
-        if generation!=self.models.generation(spec.model['provider'],self.store):
+        # Every key infers only inside its own profile (home, CLI state, workspace).
+        spec.key_profile=task.key_profile
+        if generation!=self.models.key_generation(spec.model['provider'],task.key_profile):
             raise BridgeError(503,'provider_authentication','推論期間登入或 CLI 設定已變更；不切換來源繼續執行。')
         store=self.store
         class DeadlineSettings:
@@ -361,7 +376,7 @@ class Runtime:
             deadline=task.deadline
             self.check_execution(task,deadline)
             self.store.update_request(task.id,status="running",started_ts=time.time(),**task.routing)
-            generation=self.models.generation(spec.model['provider'],self.store)
+            generation=self.models.key_generation(spec.model['provider'],task.key_profile)
             quote=self.pricing.quote(spec.model)
             if isinstance(spec,DecisionSpec):
                 answers={}
@@ -398,7 +413,7 @@ class Runtime:
                 task.result={"id":"gen-"+task.id,"object":"chat.completion","created":int(task.created),"model":spec.model["id"],
                     "system_fingerprint":None,"choices":[{"index":0,"message":message,"finish_reason":finish}],"usage":usage}
             self.check_execution(task,deadline)
-            self.models.observe(spec.model,task.protocol,generation)
+            self.models.observe(spec.model,task.protocol,generation,key_profile=task.key_profile)
             self.check_execution(task,deadline)
             terminal=dict(status="completed",http_status=200,finished_ts=time.time(),
                 duration_ms=round((time.monotonic()-start)*1000),output_bytes=len(text.encode()),prompt_tokens=prompt,completion_tokens=completion,
@@ -407,7 +422,7 @@ class Runtime:
                 cache_write_tokens=usage.get('prompt_tokens_details',{}).get('cache_write_tokens'),
                 reasoning_tokens=usage.get('completion_tokens_details',{}).get('reasoning_tokens'))
         except BridgeError as error:
-            if generation is not None: self.models.observe(spec.model,task.protocol,generation,error)
+            if generation is not None: self.models.observe(spec.model,task.protocol,generation,error,key_profile=task.key_profile)
             task.error=BridgeError(error.status,error.category,error.message,error.parameter)
             terminal=dict(status="cancelled" if error.category=="cancelled" else "failed",http_status=error.status,
                 error_code=error.category,finished_ts=time.time(),duration_ms=round((time.monotonic()-start)*1000))

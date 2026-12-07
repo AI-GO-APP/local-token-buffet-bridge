@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- 依 R-32／D-54 每把 client KEY 的 Claude／Codex CLI 改在自己的隔離目錄（`profiles/<profile_id>`）執行，不再讀擁有者自己 CLI 的設定、記憶、AGENTS.md／CLAUDE.md、MCP、session 或登入；每請求新建空白工作目錄。`api_keys` 新增 `profile_id`，輪替保留、撤銷刪除、啟動清孤兒。
+- Claude 改用擁有者以 `claude setup-token` 產生、在管理介面或設定精靈貼上的共用長效 token（DPAPI／Keychain）；Codex 每把 KEY 在自己的目錄登入。新增 `/manage/claude-token`、`/manage/keys/codex-login`，錯誤新增 503 `profile_isolation`／`session_isolation`。
+- 常駐預熱 Codex 停用（resident 固定 0），所有請求冷啟動；模型清單與能力證據改為每把 KEY 分開。
+- 升級注意：既有 KEY 須在管理介面各自登入一次 Codex，Claude 須先貼上長效 token，否則回 not ready。
 - Windows 0.9.5：以 core 0.9.18 重新打包 Windows internal 安裝器，帶入 D-50 圖片／請求上限照上游（請求 32 MiB、Claude 每張 10 MB、Codex 不另設、取消工具模式 8 張）。
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。

@@ -10,6 +10,7 @@ from desktop_bridge.decisions import answer
 from desktop_bridge.errors import BridgeError
 from desktop_bridge.service import Runtime
 from desktop_bridge.store import Store
+from desktop_bridge.tests.isolation_helpers import isolated
 
 
 @pytest.mark.parametrize('kind,criteria,value',[
@@ -19,7 +20,7 @@ from desktop_bridge.store import Store
 def test_only_fixed_structure_and_count_enter_claude_argv(monkeypatch,tmp_path,kind,criteria,value):
     question={'type':kind,'instructions':'private-instruction','criteria':criteria}
     decision=DecisionSpec({'provider':'claude','native':'test','id':'alias'},'private-state',{'q':question})
-    spec=decision.inference(question);captured={}
+    spec=isolated(decision.inference(question));captured={}
     class Child:
         proc=SimpleNamespace(returncode=0)
         def __init__(self,command,*_):captured['command']=command
@@ -47,7 +48,7 @@ def test_only_fixed_structure_and_count_enter_claude_argv(monkeypatch,tmp_path,k
 
 def test_generated_schema_requires_native_structured_output(monkeypatch,tmp_path):
     question={'type':'noul','instructions':'synthetic'}
-    spec=DecisionSpec({'native':'test'},'synthetic',{'q':question}).inference(question)
+    spec=isolated(DecisionSpec({'native':'test'},'synthetic',{'q':question}).inference(question))
     raw=json.dumps({'type':'result','result':'{"noul":0.9}','usage':{'input_tokens':1,'output_tokens':1},'modelUsage':{'test':{}}}).encode()
     monkeypatch.setattr(providers,'status',lambda *_,**kwargs:{'ready':True})
     monkeypatch.setattr(providers,'executable',lambda *_:'synthetic-cli')

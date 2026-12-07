@@ -26,35 +26,48 @@ class ModelCatalog:
         self.snapshots = {}
         self.evidence = {}
 
-    def _snapshot(self, provider, refresh):
-        generation = self.generation(provider, self.store)
+    def key_generation(self, provider, key_profile=None):
+        """Login generation as one key's CLI child sees it; keys never share evidence."""
+        if key_profile is None:
+            return self.generation(provider, self.store)
+        return self.generation(provider, self.store, key_profile)
+
+    def _key_profile(self, caller):
+        profile_id = caller.get("profile_id") if isinstance(caller, dict) else None
+        return self.store.key_profile(profile_id) if profile_id else None
+
+    def _snapshot(self, provider, refresh, key_profile=None):
+        generation = self.key_generation(provider, key_profile)
         now = self.clock()
+        slot = (provider, key_profile.profile_id if key_profile else None)
         with locked(self.lock):
-            cached = self.snapshots.get(provider)
+            cached = self.snapshots.get(slot)
             if cached and cached[0] == generation and 0 <= now-cached[1] < (REFRESH_MIN_INTERVAL if refresh else TTL):
                 return cached
             try:
-                snapshot = self.discover(provider, self.store)
+                snapshot = (self.discover(provider, self.store) if key_profile is None
+                            else self.discover(provider, self.store, key_profile))
             except Exception:
                 check()
                 snapshot = {"ready": None, "models": None, "source": "discovery_unavailable"}
             check()
-            current_generation = self.generation(provider, self.store)
+            current_generation = self.key_generation(provider, key_profile)
             if generation != current_generation:
                 snapshot = {"ready": None, "models": None, "source": "account_changed"}
                 generation = current_generation
             result = (generation, now, snapshot)
-            self.snapshots[provider] = result
+            self.snapshots[slot] = result
             return result
 
-    def observe(self, model, protocol, generation, error=None):
-        if generation != self.generation(model["provider"], self.store):
+    def observe(self, model, protocol, generation, error=None, *, key_profile=None):
+        if generation != self.key_generation(model["provider"], key_profile):
             return
         if error and error.category not in {"model_not_found", "provider_authentication"}:
             return
+        owner = key_profile.profile_id if key_profile else None
         try:
             with locked(self.lock):
-                self.evidence[(model["provider"], model["native"], protocol)] = (
+                self.evidence[(model["provider"], model["native"], protocol, owner)] = (
                     generation, self.clock(), error.category if error else None)
         except BridgeError:
             # Optional RAM evidence must not hide the original error on expiry.
@@ -63,8 +76,10 @@ class ModelCatalog:
     def capabilities(self, caller, *, refresh=False):
         registered = self.store.get("models")
         result = []
+        key_profile = self._key_profile(caller)
+        owner = key_profile.profile_id if key_profile else None
         for provider in sorted(set(caller["providers"]) & {"claude", "codex"}):
-            generation, checked, snapshot = self._snapshot(provider, refresh)
+            generation, checked, snapshot = self._snapshot(provider, refresh, key_profile)
             models = {m["id"]: dict(m) for m in registered if m["provider"] == provider}
             native_ids = snapshot.get("models")
             if provider == "codex" and native_ids is not None:
@@ -80,7 +95,7 @@ class ModelCatalog:
                     state, reason = "unavailable", "provider_authentication"
                 # A bundled picker catalog's absence is not a model permission denial.
                 with locked(self.lock):
-                    proofs = [(p, self.evidence.get((provider, model["native"], p))) for p in ("chat", "decisions")]
+                    proofs = [(p, self.evidence.get((provider, model["native"], p, owner))) for p in ("chat", "decisions")]
                 current = [(p, v) for p, v in proofs if v and v[0] == generation and 0 <= self.clock()-v[1] < EVIDENCE_TTL]
                 if current and snapshot.get("ready") is not False:
                     _, latest = max(current, key=lambda item: item[1][1])

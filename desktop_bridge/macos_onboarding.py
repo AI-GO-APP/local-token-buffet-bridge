@@ -38,28 +38,8 @@ class Onboarding(SharedOnboarding):
     def restore_power(self, admin=False):
         return self.power.restore(admin=admin)
 
-    def login(self, provider):
-        if provider not in {'codex', 'claude', 'cloudflare'}:
-            raise ValueError('Unknown provider.')
-        if provider == 'cloudflare':
-            try:
-                self.accounts = cloud_accounts(self.store.directory)
-            except (byo.SetupError, OSError, ValueError, subprocess.SubprocessError):
-                self.accounts = []
-            if self.accounts:
-                return
-            command = byo.wrangler_command() + ['login']
-        else:
-            if providers.status(provider, self.store)['ready']:
-                self.subscriptions[provider] = True
-                return
-            if self.owner.auth_checking:
-                raise ValueError('Wait for the login status check.')
-            with self.store.lock:
-                active = self.store.db.execute("select count(*) from requests where status in ('queued','running')").fetchone()[0]
-            if active:
-                raise ValueError('Drain active Bridge requests before login.')
-            command = [providers.executable(provider, self.store)] + (['login'] if provider == 'codex' else ['auth', 'login'])
+    def open_console(self, name, command, env):
+        # Shared login flow (cloudflare, Claude setup-token); per-key Codex login opens its own terminal.
         # A new terminal belongs to this explicit click; never drives existing CLI windows.
         script = 'on run argv\n tell application "Terminal"\n activate\n do script (item 1 of argv)\n end tell\nend run'
         result = subprocess.run(['/usr/bin/osascript', '-e', script, shlex.join(command)],
