@@ -1,6 +1,6 @@
 # 自備 AI 方案：買完或兌換後如何接上 Bridge
 
-這份指南給剛購買或兌換 Claude／ChatGPT 方案的安裝者：確認方案可用、安裝官方 CLI、用**訂閱帳號**登入，最後讓 Bridge 認到。Bridge 只呼叫你自己電腦上已登入的官方 CLI，不保存、不經手你的密碼或 OAuth token。完成後再依 [Windows 首次設定](ONBOARDING.md) 或 [Mac 五步設定](MACOS-SETUP.md) 繼續 Cloudflare、Key 與 HTTPS 測試。
+這份指南給剛購買或兌換 Claude／ChatGPT 方案的安裝者：確認方案可用、安裝官方 CLI、用**訂閱帳號**登入，最後讓 Bridge 認到。Bridge 只呼叫你自己電腦上已登入的官方 CLI，不保存、不經手你的密碼或 OAuth token。完成後再依 [Windows 首次設定](ONBOARDING.md) 或 [Mac 四步設定](MACOS-SETUP.md) 繼續 Cloudflare、Key 與 HTTPS 測試。
 
 指令與方案以官方文件為準：[Claude Code 安裝](https://code.claude.com/docs/en/setup)、[Codex 驗證](https://developers.openai.com/codex/auth/)、[Codex CLI](https://github.com/openai/codex)。本頁內容於 2026-10-24 對照官方文件整理。
 

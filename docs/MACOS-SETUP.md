@@ -1,6 +1,6 @@
 # Mac 設定、常駐與來源更新
 
-Mac source `0.9.4-mac.1` 使用 Cocoa／WKWebView、登入 Keychain 與使用者 LaunchAgent，保留既有五步設定、安全與單機 runtime 規格，新增公開 Worker 路由及明確 Chat／Decisions 驗證狀態。最新發布、正式安裝與公開 API 實測見 [上線收據](qa/2026-10-23-macos-public-api.md)，先前 UI／設定基礎見 [Mac 同步 QA](qa/2026-10-23-macos-parity.md)。Mac 發布現行 BYO source ZIP，下載與更新見 [Mac Release](MACOS-RELEASE.md)；不提供公證 .app／DMG，Windows 發布渠道不適用 Mac。
+Mac source `0.9.4-mac.1` 使用 Cocoa／WKWebView、登入 Keychain 與使用者 LaunchAgent，保留既有四步設定、安全與單機 runtime 規格，新增公開 Worker 路由及明確 Chat／Decisions 驗證狀態。最新發布、正式安裝與公開 API 實測見 [上線收據](qa/2026-10-23-macos-public-api.md)，先前 UI／設定基礎見 [Mac 同步 QA](qa/2026-10-23-macos-parity.md)。Mac 發布現行 BYO source ZIP，下載與更新見 [Mac Release](MACOS-RELEASE.md)；不提供公證 .app／DMG，Windows 發布渠道不適用 Mac。
 
 ## 安裝與管理視窗
 
@@ -8,13 +8,12 @@ Mac source `0.9.4-mac.1` 使用 Cocoa／WKWebView、登入 Keychain 與使用者
 
 六頁設計、深淺色、窄版、模型映射、Key 生命週期、metadata 篩選及 CSV 與 Windows 共用。Mac 適配提供系統剪貼簿及 Save／Cancel；瀏覽器保留 Clipboard／下載備援。原生操作只接受綁定的 loopback 管理頁。console session 經子程序 stdin 傳遞，不寫控制檔或 argv。
 
-## 五步首次設定
+## 四步首次設定
 
 1. 檢查插電自動睡眠，明確同意後套用。已是 `sleep 0` 只讀回；需要變更時本人點選系統管理員授權。保留電池、顯示器、螢幕保護、鎖定、闔蓋及實體按鍵行為。
 2. 檢查 Codex／Claude 訂閱，已就緒則沿用。只有本人按登入才開新的 Terminal 執行官方登入，不操作既有 CLI 視窗。CLI 安裝及瀏覽器 OAuth 由本人處理，步驟見 [自備 AI 方案接上 Bridge](SUBSCRIPTION-SETUP.md)；Bridge 尚有工作時拒絕發起來源登入。
-3. 準備 Node.js 24.22.1+（或 22.23.4+）／Wrangler 4.152.0，完成自己的 Cloudflare OAuth，明確選定自有帳戶。部署登入、LLM 訂閱、Keychain 裝置 secret 與 Key 分離。
-4. 選一鍵部署或複製此安裝位置專用的 AI IDE prompt。沿用同一帳戶、裝置與 Worker 的 plan／verify／publish 流程。開啟管理台不代表部署授權，不能直接部署 repo 範本。
-5. 建立或貼回已保存的Key，選模型並明確按一次真 HTTPS 測試。GET models 成功後只發一次合成 POST，需取得 PONG 與有限、非負數值的 `usage.cost`。保存 Key 並複製第三方串接訊息後才完成。驗證綁定同一 Key、endpoint、model／provider／native，變更後須重測。
+3. 授權 Cloudflare 並部署 Worker（D-60，同一步）：準備 Node.js 24.22.1+（或 22.23.4+）／Wrangler 4.152.0，完成自己的 Cloudflare OAuth，明確選定自有帳戶，再一鍵部署，或複製此安裝位置專用的 AI IDE prompt。部署登入、LLM 訂閱、Keychain 裝置 secret 與 Key 分離。設定頁「Cloudflare Worker」提供同樣的授權與部署。沿用同一帳戶、裝置與 Worker 的 plan／verify／publish 流程。開啟管理台不代表部署授權，不能直接部署 repo 範本。
+4. 建立或貼回已保存的 Key，選模型並明確按一次真 HTTPS 測試。GET models 成功後只發一次合成 POST，需取得 PONG 與有限、非負數值的 `usage.cost`。保存 Key 並複製第三方串接訊息後才完成。驗證綁定同一 Key、endpoint、model／provider／native，變更後須重測。
 
 新 Key 預設包含兩來源所有已登錄模型；舊限制 scope 不擴權。完整 Key 只在本次畫面 RAM／剪貼簿，關閉清空，不自動撤銷／重發。既有安裝首次升級出現精靈，**既有 API 繼續供應**，不自動建立 Key、配對或改電源。可明確暫存後進主畫面調整模型／CLI；未完成時下次續接。
 

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.16：以 core 0.9.29 重新打包 Windows internal 安裝器，帶入 Cloudflare 授權與 Worker 部署合一（D-60）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.15：以 core 0.9.28 重新打包 Windows internal 安裝器，帶入 Key／Token 用詞統一。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.14：以 core 0.9.27 重新打包 Windows internal 安裝器，帶入帳號模型清單與牌價定期更新（D-59）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.13：以 core 0.9.26 重新打包 Windows internal 安裝器，帶入 D-58 profile 綁定保留與 D-57 修正。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
@@ -15,6 +16,11 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.29] - 2026-12-08
+
+- Cloudflare 授權與 Worker 部署在同一處完成（D-60）：安裝精靈的「登入 Cloudflare」與「部署 Worker」合併為一步「授權 Cloudflare 並部署 Worker」，精靈改為四步。設定頁「連線與設定」新增「Cloudflare Worker」卡，可在同一處授權、選帳戶、部署或重新部署，沿用原 URL 和 Key；手動網址、Device Secret 與 Named Tunnel 收在進階摺疊。
+- 介面裡指 Codex／Claude 訂閱憑證的 token 一律寫 Token。
 
 ## [0.9.28] - 2026-12-08
 
