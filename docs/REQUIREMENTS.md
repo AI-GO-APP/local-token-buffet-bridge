@@ -42,7 +42,7 @@ R-23：管理台及串接訊息分別呈現本機支援、公開 Worker 路由�
 - HTTPS Worker 與雲端 RAM 轉送可能離線／中斷；關機時網址仍存在，但不能承諾仍可推論。同步雲端等候有時限，未知執行結果不可自動重試以免重複計量。
 - 淺／深色跟隨 OS；不載入外部字型、圖示 CDN、追蹤程式。窄版仍能導覽、操作；寬表在表格容器內水平捲動。
 - 沒有公發 Authenticode 憑證；Ed25519 更新簽章不等於 Windows 安裝程式公發簽章。
-- 不宣稱 OpenRouter 100% 相容、訂閱餘額查詢、通用 Responses API、串流、任意抽樣控制、模型路由或在本機執行呼叫端 tools。
+- 不宣稱 OpenRouter 100% 相容、訂閱餘額查詢、通用 Responses API、串流、任意抽樣控制或在本機執行呼叫端 tools。模型備援與 provider 偏好依 R-33／D-52 有限支援，不做 Auto Router 式依內容選模型。
 - 不承諾 OS pagefile／crash dump 或供應商雲端零留存；保證範圍見 [架構](ARCHITECTURE.md) 的儲存邊界。
 
 ## 變更流程
@@ -80,3 +80,5 @@ R-30：工具模式（tools）的 user 訊息可帶 image_url，供需要「看�
 R-31：依 D-50，請求與圖片大小上限照 Bridge 所依賴的上游，不自訂更小的值：請求 body≤32 MiB（Claude Code 請求上限；Codex／OpenAI 512 MB、Claude API 128 MB、Cloudflare Workers Free／Pro 100 MB 皆較大）；Claude 每張 base64 後≤10 MB（Claude API）；Codex 不另設每張上限（Codex 自行縮圖，解碼防呆≥79 MiB）；不設 Bridge 張數上限。Relay 傳輸須能送達：Worker 以 48 MiB 待送總量預算保護 Durable Object 128 MB 記憶體，超額回 429；單筆超過 6.1 MB 的工作只送給宣告可讀的 agent，舊 agent 回 413、不派送。
 
 R-32：依 D-54，每把 client KEY 的 Claude／Codex CLI 在自己的隔離目錄（`profiles/<profile_id>`）執行，不讀使用者自己 CLI 的設定、記憶、session、MCP、plugin、AGENTS.md／CLAUDE.md 或登入。子程序的 HOME／USERPROFILE／CLAUDE_CONFIG_DIR／CODEX_HOME 指向該 KEY 的目錄並移除 XDG_*，每個請求在 `work` 下新建空白工作目錄、結束即刪。Claude 使用一組由擁有者以 `claude setup-token` 產生、在本機管理介面貼上的長效 token（DPAPI／Keychain 保存、只以環境變數交給子程序）；Codex 則每把 KEY 在自己的目錄登入 ChatGPT 訂閱。找不到 KEY 的目錄回 503 `profile_isolation`；該 KEY 的 `CODEX_HOME` 出現 AGENTS.md／AGENTS.override.md 回 503 `session_isolation`，皆不啟動 CLI。輪替保留目錄、撤銷刪除。常駐預熱 CLI 在得知呼叫 KEY 之前啟動、無法屬於某把 KEY，因此停用（resident 固定 0）。升級後既有 KEY 須在管理介面各自登入一次 Codex；Bridge 不自動登入、不改使用者自己的 CLI 登入。
+
+R-33：依 D-51～D-53，chat completions 與 OpenRouter 的參數相容範圍擴大如下，差異總表與後續階段見 [OPENROUTER-GAP](OPENROUTER-GAP.md)。(1) 裝置設定 `parameter_policy`（預設 strict）；openrouter 政策下無等價 CLI 控制的欄位丟棄並以 `X-Bridge-Ignored-Parameters` 回報，`provider.require_parameters:true` 時仍 400。(2) 接受 `cache_control`（頂層與 content part）、`trace`、`stream_options`、訊息 `name`、`route:"fallback"`、`plugins`（response-healing 生效，file-parser 無檔案時無作用，web 與路由類 400）。(3) `models` 備援只在無用量的推論前失敗時切換。(4) 完整 provider 偏好求值，全部排除回 404。(5) Claude 多輪歷史序列化。(6) 模型後綴 `:thinking` 設 effort medium，`:free`／`:nitro`／`:floor`／`:exacto`／`:extended`／`:beta` 依政策丟棄回報，`:online` 400。(7) `reasoning.enabled`／`exclude` 生效，`max_tokens`／`summary`／`context`／`mode` 與 effort minimal／none 依政策處理。(8) 回應加 `provider`、`native_finish_reason`、`usage.is_byok`、`X-Generation-Id`。(9) 新增 GET `/api/v1/generation?id=`、`/api/v1/key`、`/api/v1/tools`、`/api/v1/models/{author}/{slug}/endpoints`，`/api/v1/models` 補牌價、架構與 supported_parameters。不提供串流（D-53）。驗收：strict 政策下 19 項例外欄位維持 400；openrouter 政策下 SDK 預設參數可完成推論並在 header 列出；備援、provider 排除、序列化、healing、metadata 讀取有回歸測試；新 GET 路徑與 header 經 Worker 0.9.7-relay 轉送需擁有者另行部署。

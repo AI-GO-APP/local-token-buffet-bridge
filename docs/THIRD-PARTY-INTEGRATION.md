@@ -14,7 +14,7 @@
 2. GET `<base_url>/models` 帶 Bearer key，確認指定模型存在。key 來源 scope 也必須允許該 provider；不代表任意模型都可用。
 3. POST `<base_url>/chat/completions`，只送 `model`、`messages`、`stream:false`。設合理 User-Agent、100 秒 timeout、停用自動重試。
 4. 核對真實文字與數值型 `usage.cost`。其值是 USD 牌價估值，非 OpenRouter 實際帳單，無需 OpenRouter key。
-5. 檢查client/SDK是否偷偷附加temperature、token上限、provider路由或stream。非等價參數回400，不能把錯誤吞掉。0.6.3支援最多256個工具定義及tool_choice／工具歷史，需符合原函式schema；不會代執行本機工具。provider.data_collection=deny/allow可作路由相容欄位。
+5. 檢查 client／SDK 是否偷偷附加 temperature、token 上限或 stream。裝置 parameter_policy 為 strict（預設）時，沒有等價 CLI 控制的參數回 400，不能把錯誤吞掉；為 openrouter 時改為忽略，欄位名列在回應 header `X-Bridge-Ignored-Parameters`，呼叫端應記錄而非假設生效（D-51）。`models` 備援、provider 偏好、cache_control、trace 照 OpenRouter 語意接受（D-52）。工具最多 256 個定義及 tool_choice／工具歷史，需符合原函式 schema；不會代執行本機工具。
 6. 模擬供應端關閉／無效 key，確認消費端能顯示 503／401，不會無限重試或默默改用其他付費供應商。
 
 ## 模型查詢與 Jev 使用端

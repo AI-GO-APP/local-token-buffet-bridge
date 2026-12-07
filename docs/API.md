@@ -8,11 +8,15 @@ Mac source 與 Windows 共用下列外部 API。Mac 管理台另提供 `/manage/
 
 ## 傳輸與授權
 
-Base URL `https://<自己的-worker>.<自己的-subdomain>.workers.dev/api/v1`。帶 `Authorization: Bearer <client KEY>`、JSON POST 用 `Content-Type: application/json` 與 Content-Length。請求最多 3,000,000 bytes，不收 chunked body。`HTTP-Referer`／`X-Title` 可保留，無授權作用。不提供公網 CORS；KEY 放服務端 secret，不放公開網頁。
+Base URL `https://<自己的-worker>.<自己的-subdomain>.workers.dev/api/v1`。帶 `Authorization: Bearer <client KEY>`、JSON POST 用 `Content-Type: application/json` 與 Content-Length。請求最多 32 MiB（D-50），不收 chunked body。`HTTP-Referer`／`X-Title` 可保留，無授權作用。不提供公網 CORS；KEY 放服務端 secret，不放公開網頁。
 
 | 方法／路徑 | 成功與責任 |
 |---|---|
-| GET `/api/v1/models`、`/v1/models` | 200 `{object:"list",data:[...]}`，依 KEY provider scope／CLI 狀態篩選登錄及發現模型；不是 OpenRouter 完整價格／能力或訂閱權限證明。 |
+| GET `/api/v1/models`、`/v1/models` | 200 `{object:"list",data:[...]}`，依 KEY provider scope／CLI 狀態篩選登錄及發現模型。R-33 起每筆另有 `provider_name`、`architecture`、`pricing`（只取已快取的 OpenRouter 公開牌價，未載入時 null）、`context_length:null`、`supported_parameters`；不是訂閱權限證明。 |
+| GET `/api/v1/models/{author}/{slug}/endpoints` | R-33：OpenRouter 形狀的單一 endpoint（每個模型只有一個執行來源）；找不到 404。 |
+| GET `/api/v1/generation?id=gen-…` | R-33：同 KEY 的已知 metadata（model、provider_name、token、cached／reasoning、total_cost、generation_time、status）；不含內容。其他 KEY 或不存在 404，id 格式錯誤 400。 |
+| GET `/api/v1/key` | R-33：本 KEY 的 label、RPM 與保留期內的累計牌價成本 `usage`；`limit` 為 null（訂閱餘額不可查）。 |
+| GET `/api/v1/tools` | R-33：Bridge 提供的 server tools，目前空清單（D-53）。 |
 | GET `/bridge/v1/model-capabilities` | scope 下的模型、native id、availability／checked_at／expires_at 與 Decisions 驗證證據；不推論。 |
 | POST `/bridge/v1/models/refresh` | 空 object 更新能力資料，不推論；短時間重複刷新合併，參見下方快取規則。 |
 | POST `/bridge/v1/models/probe` | 僅接受 model 與 protocol（chat／decisions）；固定合成輸入的真實推論，消耗用量／限流，沒有自訂 prompt。 |
@@ -34,31 +38,30 @@ Decisions／模型查詢完整欄位與範例見 [專用指南](JEV-COMPATIBILIT
 
 | 欄位 | 必填／型別／規則 |
 |---|---|
-| messages | 必填 array，1–100；一般模式 role／content，工具模式可帶 tool history。詳見下節。 |
-| model | 選填 string，不可 null；須已登錄或由 CLI 發現且 KEY 允許來源，推論前仍需有效牌價。省略、auto、openrouter/auto 使用保存的 default_model，不自動選模型或付費 fallback。 |
-| stream | 選填 boolean，省略／false；true 回 400 unsupported_parameter。 |
+| messages | 必填 array，1–100；一般模式 role／content／name，工具模式可帶 tool history。詳見下節。 |
+| model | 選填 string，不可 null；須已登錄或由 CLI 發現且 KEY 允許來源，推論前仍需有效牌價。省略、auto、openrouter/auto 使用保存的 default_model，不依內容自動選模型。後綴：`:thinking` 未指定 effort 時設 medium；`:free`／`:nitro`／`:floor`／`:exacto`／`:extended`／`:beta` 依 parameter_policy 丟棄回報或 400；`:online` 400。 |
+| models、route | 選填，最多 16 個模型 id；`route` 只接受 `fallback`。`model` 為主、`models` 依序備援；省略 model 時 models[0] 為主。只在前一模型尚無用量且屬推論前失敗（未登入、限流、模型不可用、無牌價、CLI 不可用）時切換；回應 model 為實際模型（D-52）。 |
+| stream | 選填 boolean，省略／false；true 回 400 unsupported_parameter（D-53）。 |
+| stream_options、cache_control、trace | 選填 object 或 null；驗證型別後丟棄。CLI 自動快取，`usage.prompt_tokens_details.cached_tokens` 如實回報；cache_control 也可放在 content part。 |
 | response_format | 選填 object：text、json_object、object 根 json_schema；校驗定義與實際輸出，格式失敗 502。工具提案模式不可另指定非 null response_format。 |
-| reasoning、reasoning_effort | 選填 effort low／medium／high／xhigh／max；reasoning 只接受 effort。兩者衝突 400；CLI／模型不支援時不保證可用。 |
+| reasoning、reasoning_effort | effort low／medium／high／xhigh／max；兩者衝突 400。reasoning 另收 enabled（true 且無 effort 時設 medium；false 依政策回報）、exclude、max_tokens（不可與 effort 並用）、summary、context、mode；後四者與 effort minimal／none 尚無等價 CLI 控制，依 parameter_policy 處理。 |
 | user、session_id | 選填 string，最多 256 字；驗證後丟棄，不作身分或持久對話。 |
 | metadata | 選填 object，最多16組，key≤64字、string value≤512字；驗證後丟棄，不入 log。 |
-| provider | 選填 null／object；僅 data_collection:"deny"／"allow" 可作相容 metadata。不是 OpenRouter 路由或供應商政策保證；order 等欄位回 400。 |
-| tools | 選填 1–256 個 function 定義，開啟工具提案 adapter；不執行本機 shell／MCP。 |
-| tool_choice | 搭配 tools：auto、none、required，或指定 function name；沒有 tools 不接受。 |
-| parallel_tool_calls | 搭配 tools 為 boolean；指提案可多筆，不表示 Bridge 執行工具。沒有 tools 時只有 null 可視為未設。 |
-| temperature、top_p、top_k、min_p、top_a | 不提供等價抽樣控制；非 null 回 400。 |
-| max_tokens、max_completion_tokens、stop | 非 null 回 400，不偷偷轉成非等價 CLI output 上限。 |
-| frequency_penalty、presence_penalty、repetition_penalty、seed | 非 null 回 400。 |
-| logit_bias、logprobs、top_logprobs | 非 null 回 400。 |
-| prediction、service_tier、route、stream_options | 非 null 回 400。 |
-| prompt_cache_key、prompt_cache_options | 非 null 回 400；不提供呼叫端 cache 控制。 |
-| cache_control、debug、deferred_tools、image_config、modalities、models、plugins、stop_server_tools_when、trace | 明確不支援，包含 null 不視為已實作。 |
+| provider | 選填 null／object，完整 OpenRouter ProviderPreferences（D-52）：only／ignore／order／allow_fallbacks／max_price／zdr／tee／enforce_distillable_text／quantizations 會排除模型，全部排除 404 `no_endpoints_found`；require_parameters 見下方政策；sort、preferred_max_latency、preferred_min_throughput、options、data_collection 接受但無作用。未知子欄位 400。Decisions 只收 data_collection。 |
+| plugins | 選填 array：response-healing 在 JSON 輸出語法錯誤時修復一次再驗 schema；file-parser 無檔案時無作用；context-compression、moderation、alignment、armor 依政策回報；web 與路由類 plugin 400；未知 id 400；`enabled:false` 略過。 |
+| tools | 選填 1–256 個 function 定義，開啟工具提案 adapter；不執行本機 shell／MCP。openrouter 政策下空陣列視同未給。 |
+| tool_choice | 搭配 tools：auto、none、required，或指定 function name；沒有 tools 時依政策回報或 400。 |
+| parallel_tool_calls | 搭配 tools 為 boolean；指提案可多筆，不表示 Bridge 執行工具。沒有 tools 時依政策處理。 |
+| temperature、top_p、top_k、min_p、top_a、frequency_penalty、presence_penalty、repetition_penalty、seed | 無等價 CLI 控制（D-51 例外）。 |
+| max_tokens、max_completion_tokens、verbosity、service_tier、modalities、image_config | 尚無已驗證的 CLI 映射（待 spike，見 OPENROUTER-GAP），目前同例外處理。 |
+| stop、logit_bias、logprobs、top_logprobs、prediction、prompt_cache_key、prompt_cache_options、debug、deferred_tools、stop_server_tools_when | 無等價 CLI 控制（D-51 例外）。 |
 | 其他未知欄位 | 400 unsupported_parameter，parameter 為 unknown_field；不回顯未知原值。 |
 
-上述允許 null 的未支援欄位以 `contract.NULLABLE_UNSUPPORTED` 為正本，null 只代表未設定。不得因 SDK 附加了欄位就默默忽略非 null 語意。
+**parameter_policy（D-51）**：上表「例外」與「尚無映射」欄位的非 null 值，`strict`（預設）回 400 unsupported_parameter；`openrouter` 丟棄並在回應 header `X-Bridge-Ignored-Parameters` 以逗號列出欄位名（上限 200 字，超過以 `,...` 結尾），preflight body 的 `ignored_parameters` 同步列出。帶 `provider.require_parameters:true` 的請求一律照 strict 處理。null 一律視為未設定。正本為 `contract.SUPPORTED`／`contract.IGNORABLE`。
 
 ## 訊息與工具
 
-一般訊息允許 system／developer 文字指令、user／assistant 歷史；最後一則非 system 須 user。Claude 一般模式只收單一 user turn，Codex 可收多輪 ephemeral history。message.name 與未知訊息欄位拒絕。
+一般訊息允許 system／developer 文字指令、user／assistant 歷史；最後一則非 system 須 user。Codex 以 ephemeral history 注入多輪；Claude 多輪改為序列化成單一 user turn（JSON `conversation`，圖片以「[image N]」標記並依序附上，D-52），這不是原生 role 邊界。message.name（≤64 字）接受，Claude 序列化時帶入，其餘路徑丟棄；未知訊息欄位拒絕。工具模式另接受 name 與 cache_control，並把純文字 parts 合併為字串。
 
 content 為 string 或非空 parts；支援 text 及 PNG／JPEG／WebP／GIF base64 data image_url。依 D-50 上限照上游：整個請求≤32 MiB（Claude Code 請求上限，各路徑最小者）；Claude 模型每張 base64 後≤10 MB（Claude API）；Codex 模型由 Codex 自行縮圖，不另設每張上限；張數不設 Bridge 上限，由供應商判定（Claude API 每請求 100／600 張、超過 20 張時每邊建議≤3000 px）。超限回 413 request_too_large。不下載遠端 URL、不讀呼叫者本機檔、不寫圖片暫存檔；音訊／影片／PDF 拒絕。system／developer／assistant 歷史僅文字。image detail 可 auto／low／high；Claude 僅 auto。
 
@@ -66,7 +69,7 @@ content 為 string 或非空 parts；支援 text 及 PNG／JPEG／WebP／GIF bas
 
 ## 回應與計量
 
-成功包含 id（gen- 前綴）、object:"chat.completion"、created、實際登錄 model、system_fingerprint:null、choices 與 usage。一般 message 是 assistant＋content；工具提案可含 tool_calls，finish_reason="tool_calls"；一般正常化 stop／length／content_filter。
+成功包含 id（gen- 前綴）、object:"chat.completion"、created、實際登錄 model、provider（Anthropic／OpenAI）、system_fingerprint:null、choices（含 native_finish_reason）與 usage（含 is_byok:false）。回應 header `X-Generation-Id` 等於 id，可用於 GET `/api/v1/generation`；經 Worker 轉送需 0.9.7-relay。一般 message 是 assistant＋content；工具提案可含 tool_calls，finish_reason="tool_calls"；一般正常化 stop／length／content_filter。
 
 usage 含 prompt_tokens、completion_tokens、total_tokens、數值型 cost；可含 prompt_tokens_details 的 cached_tokens／cache_write_tokens 及 completion_tokens_details.reasoning_tokens。cost 是實際 CLI 模型對應 OpenRouter 公開牌價 USD 等值，非訂閱實際扣款／餘額。推理 tokens 屬輸出子集，不加算兩次。回應成本來源 header 與失敗處理見 [OPENROUTER-PRICING](OPENROUTER-PRICING.md)。
 

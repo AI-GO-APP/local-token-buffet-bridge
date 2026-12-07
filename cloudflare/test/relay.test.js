@@ -132,7 +132,7 @@ test('outer build header preserves the original actor identity and response',asy
  }}};
  const res=await worker.fetch(new Request('https://test.workers.dev/health'),env);
  assert.equal(actor,'primary-device');
- assert.equal(res.headers.get('X-Bridge-Relay-Version'),'0.9.6-relay');
+ assert.equal(res.headers.get('X-Bridge-Relay-Version'),'0.9.7-relay');
  assert.equal(res.headers.get('Cache-Control'),'no-store');
  assert.equal((await res.json()).version,'legacy');
 });
@@ -245,4 +245,22 @@ for(const [method,path,body] of [
  await r.fetch(req('/agent/result',{id:item.id,status:200,body:response}));
  assert.equal(await (await external).text(),response);assert.equal(r.pending.size,0);
  assert.equal((await r.fetch(new Request('https://x'+path,{method:method==='GET'?'POST':'GET',headers:{Authorization:'Bearer '+key}}))).status,404);
+});
+
+test('OpenRouter metadata GETs reach the device; only the generation id query is forwarded (D-51)',async()=>{
+ const r=new DeviceRelay({}, {DEVICE_KEY:device});
+ const key='synthetic-metadata-key',keys=[await digest(key)];r.keys=new Set(keys);r.lastSeen=Date.now();
+ const get=path=>r.fetch(new Request('https://test.workers.dev'+path,{headers:{Authorization:'Bearer '+key}}));
+ const id='gen-'+'a'.repeat(32);
+ const external=[get('/api/v1/generation?id='+id+''),get('/api/v1/key'),get('/api/v1/tools'),get('/api/v1/models/openai/gpt-6-astra/endpoints')];
+ for(const blocked of ['/api/v1/generation?id=nope','/api/v1/generation?id='+id+'&x=1','/api/v1/models/a/b/c/endpoints'])
+  assert.equal((await get(blocked)).status,404);
+ await new Promise(resolve=>setTimeout(resolve,10));
+ const works=(await(await r.fetch(req('/agent/poll',{key_digests:keys,batch_size:8}))).json()).requests;
+ assert.deepEqual(works.map(w=>w.path),['/api/v1/generation?id='+id,'/api/v1/key','/api/v1/tools','/api/v1/models/openai/gpt-6-astra/endpoints']);
+ for(const w of works)await r.fetch(req('/agent/result',{id:w.id,status:200,body:'{"data":[]}',headers:{'X-Generation-Id':id,'X-Bridge-Ignored-Parameters':'temperature,seed'}}));
+ const first=await external[0];
+ assert.equal(first.headers.get('X-Generation-Id'),id);
+ assert.equal(first.headers.get('X-Bridge-Ignored-Parameters'),'temperature,seed');
+ await Promise.all(external);
 });

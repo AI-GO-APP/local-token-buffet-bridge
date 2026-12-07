@@ -5,11 +5,13 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import hashlib
+import re
 import select
 import socket
 import sys
 import threading
 import time
+import urllib.parse
 import uuid
 
 from .capacity import STANDARD_CONCURRENCY
@@ -17,13 +19,33 @@ from .schema_guard import validate_instances
 from .execution_budget import Budget, scope, timed
 
 from . import __version__, providers
-from .contract import validate
+from .contract import validate, for_model, heal_json, provider_allows, PROVIDER_NAMES
 from .errors import BridgeError
 from .limits import MAX_REQUEST_BYTES
 from .pricing import Catalog, combine_usage
 from .model_catalog import ModelCatalog
 from .decision_contract import DecisionSpec, strict_loads, validate as validate_decisions
 from .decisions import answer as decision_answer
+
+# Failures raised before a candidate model produced usage; only these move to the next `models` entry (D-52).
+FALLBACK_ERRORS = {'provider_authentication', 'rate_limit_exceeded', 'model_not_found', 'pricing_unavailable',
+    'cli_missing', 'provider_unavailable', 'codex_profile_unavailable', 'codex_context_unavailable',
+    'session_isolation', 'profile_isolation'}
+
+
+OPENROUTER_GETS = {'/api/v1/generation', '/api/v1/key', '/api/v1/tools'}
+ENDPOINTS_PATH = re.compile(r'/api/v1/models/([A-Za-z0-9][A-Za-z0-9_.-]{0,63})/([A-Za-z0-9][A-Za-z0-9_.:-]{0,127})/endpoints')
+
+
+def ignored_header(names):
+    """Comma list of dropped field names, bounded for the relay's 200-character header allowlist."""
+    value = ''
+    for name in names:
+        candidate = (value + ',' + name) if value else name
+        if len(candidate) > 196:
+            return value + ',...'
+        value = candidate
+    return value
 
 
 @dataclass
@@ -226,7 +248,7 @@ class Runtime:
 
     def validate_request(self,body,caller,protocol):
         validator=validate_decisions if protocol=="decisions" else validate
-        try: return validator(body,self.store,caller)
+        try: return self.route(validator(body,self.store,caller))
         except BridgeError as error:
             if error.category!="model_not_found": raise
         # Discovered native IDs can be called without mutating the owner's model registry.
@@ -235,7 +257,44 @@ class Runtime:
         store=self.store
         class RoutingSettings:
             def get(self,name): return merged if name=='models' else store.get(name)
-        return validator(body,RoutingSettings(),caller)
+        return self.route(validator(body,RoutingSettings(),caller))
+
+    def route(self,spec):
+        """Apply OpenRouter provider preferences to the candidate models (D-52)."""
+        if isinstance(spec,DecisionSpec) or not spec.provider_preferences:return spec
+        preferences=spec.provider_preferences
+        def rates(model):
+            if not preferences.get('max_price'):return None
+            try:return self.pricing.quote(model).pricing
+            except BridgeError:return None  # Pricing failure is reported at execution, before inference.
+        candidates=[m for m in [spec.model,*spec.fallbacks] if provider_allows(m,preferences,rates(m))]
+        if not candidates:
+            raise BridgeError(404,'no_endpoints_found','沒有符合 provider 偏好的模型端點。','provider')
+        spec.model,spec.fallbacks=candidates[0],candidates[1:]
+        return spec
+
+    def run_chat(self,task,spec,quote,deadline,generation):
+        """Run the chat spec, moving to the next `models` entry only before any usage exists (D-52)."""
+        fallbacks=list(spec.fallbacks)
+        primary=spec.model
+        spec=for_model(spec,spec.model)
+        while True:
+            before=task.usage
+            try:
+                text,usage,finish=self.run_call(task,spec,quote,deadline,generation)
+                return text,usage,finish,spec,quote,generation
+            except BridgeError as error:
+                if not fallbacks or error.category not in FALLBACK_ERRORS or task.usage is not before:
+                    if spec.model is not primary:
+                        # The caller's except block observes the primary model only.
+                        self.models.observe(spec.model,task.protocol,generation,error,key_profile=task.key_profile)
+                        error.observed=True
+                    raise
+                self.models.observe(spec.model,task.protocol,generation,error,key_profile=task.key_profile)
+            spec=for_model(spec,fallbacks.pop(0))
+            task.routing.update(model=spec.model['id'],provider=spec.model['provider'])
+            generation=self.models.key_generation(spec.model['provider'],task.key_profile)
+            quote=self.pricing.quote(spec.model)
 
     def preflight(self,body,caller,deadline=None):
         protocol='decisions' if isinstance(body,dict) and ('state' in body or 'questions' in body) else 'chat'
@@ -392,11 +451,16 @@ class Runtime:
                                               'output_tokens':usage['completion_tokens'],'cost':usage['cost']}}
                 text=json.dumps(answers,ensure_ascii=False)
             else:
-                text,usage,finish=self.run_call(task,spec,quote,deadline,generation)
+                text,usage,finish,spec,quote,generation=self.run_chat(task,spec,quote,deadline,generation)
             if not isinstance(spec,DecisionSpec) and spec.format in {"json_object","json_schema"}:
                 try:
                     with timed('output_validation_ms'):
-                        value=json.loads(text)
+                        try:value=json.loads(text)
+                        except ValueError:
+                            # response-healing: one syntax repair, then the same schema validation.
+                            value=heal_json(text) if spec.healing else None
+                            if value is None:raise
+                            text=json.dumps(value,ensure_ascii=False,separators=(",",":"))
                         if not isinstance(value,dict): raise ValueError()
                         if spec.schema and not validate_instances([[spec.schema,value]],task.cancel):raise ValueError()
                 except ValueError:
@@ -411,7 +475,11 @@ class Runtime:
                     with timed('output_validation_ms'):
                         message,finish=proposal_message(json.loads(text),spec.tool_schemas)
                 task.result={"id":"gen-"+task.id,"object":"chat.completion","created":int(task.created),"model":spec.model["id"],
-                    "system_fingerprint":None,"choices":[{"index":0,"message":message,"finish_reason":finish}],"usage":usage}
+                    "provider":PROVIDER_NAMES[spec.model["provider"]],"system_fingerprint":None,
+                    "choices":[{"index":0,"message":message,"finish_reason":finish,"native_finish_reason":finish}],
+                    "usage":{**usage,"is_byok":False}}
+                task.pricing_headers={**quote.headers,'X-Generation-Id':'gen-'+task.id}
+                if spec.ignored:task.pricing_headers['X-Bridge-Ignored-Parameters']=ignored_header(spec.ignored)
             self.check_execution(task,deadline)
             self.models.observe(spec.model,task.protocol,generation,key_profile=task.key_profile)
             self.check_execution(task,deadline)
@@ -422,7 +490,7 @@ class Runtime:
                 cache_write_tokens=usage.get('prompt_tokens_details',{}).get('cache_write_tokens'),
                 reasoning_tokens=usage.get('completion_tokens_details',{}).get('reasoning_tokens'))
         except BridgeError as error:
-            if generation is not None: self.models.observe(spec.model,task.protocol,generation,error,key_profile=task.key_profile)
+            if generation is not None and not getattr(error,'observed',False): self.models.observe(spec.model,task.protocol,generation,error,key_profile=task.key_profile)
             task.error=BridgeError(error.status,error.category,error.message,error.parameter)
             terminal=dict(status="cancelled" if error.category=="cancelled" else "failed",http_status=error.status,
                 error_code=error.category,finished_ts=time.time(),duration_ms=round((time.monotonic()-start)*1000))
@@ -471,6 +539,41 @@ class Runtime:
                                'usage':{'prompt_tokens':row['prompt_tokens'],'completion_tokens':row['completion_tokens'],
                                         'cost':row['cost_usd']}}
         return result
+
+    def openrouter_get(self,path,query,caller):
+        """OpenRouter-shaped metadata reads from the allowlisted SQLite receipts; no content (D-51)."""
+        if path=='/api/v1/tools':
+            return {'data':[]}  # No server tools yet; see docs/OPENROUTER-GAP.md.
+        if path=='/api/v1/key':
+            with self.store.lock:
+                spent=self.store.db.execute('select coalesce(sum(cost_usd),0) from requests where key_id=?',(caller['id'],)).fetchone()[0]
+            return {'data':{'label':caller['label'],'limit':None,'limit_remaining':None,'limit_reset':None,
+                            'usage':float(spent),'is_free_tier':False,'is_provisioning_key':False,
+                            'rate_limit':{'requests':caller['rpm'],'interval':'60s'}}}
+        if path=='/api/v1/generation':
+            values=urllib.parse.parse_qs(query,max_num_fields=4)
+            ident=(values.get('id') or [''])[0]
+            if not re.fullmatch(r'gen-[0-9a-f]{32}',ident):
+                raise BridgeError(400,'invalid_request','id 必須是 gen- 開頭的 generation id。','id')
+            row=self.store.request(ident.removeprefix('gen-'),caller['id'])
+            if row is None:raise BridgeError(404,'not_found','找不到 generation。')
+            def iso(value):
+                return None if value is None else time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(value))
+            return {'data':{'id':ident,'model':row['model'],'provider_name':PROVIDER_NAMES.get(row['provider']),
+                'created_at':iso(row['created_ts']),'status':row['status'],'total_cost':row['cost_usd'],'is_byok':False,
+                'tokens_prompt':row['prompt_tokens'],'tokens_completion':row['completion_tokens'],
+                'native_tokens_prompt':row['prompt_tokens'],'native_tokens_completion':row['completion_tokens'],
+                'native_tokens_cached':row['cached_tokens'],'native_tokens_reasoning':row['reasoning_tokens'],
+                'generation_time':row['duration_ms'],'cancelled':row['status']=='cancelled','streamed':False,
+                'origin':None,'usage':row['cost_usd']}}
+        match=ENDPOINTS_PATH.fullmatch(path)
+        model=next((m for m in self.models.models(caller,self.pricing)['data'] if match and m['id']==match[1]+'/'+match[2]),None)
+        if model is None:raise BridgeError(404,'not_found','找不到模型。')
+        return {'data':{'id':model['id'],'name':model['name'],'created':model['created'],'description':model['description'],
+            'architecture':model['architecture'],'endpoints':[{'name':model['provider_name']+' | '+model['id'],
+                'provider_name':model['provider_name'],'context_length':model['context_length'],'pricing':model['pricing'],
+                'quantization':'unknown','max_completion_tokens':None,'max_prompt_tokens':None,
+                'supported_parameters':model['supported_parameters'],'status':0,'uptime_last_30m':None}]}}
 
     def cleanup(self):
         for rid,task in list(self.tasks.items()):
@@ -532,7 +635,9 @@ class ApiServer:
                     if not is_post and path.startswith('/bridge/v1/receipts/'):
                         return self.reply(200,rt.receipt(path.removeprefix('/bridge/v1/receipts/'),caller))
                     if not is_post and path in {"/api/v1/models","/v1/models"}:
-                        return self.reply(200,rt.models.models(caller))
+                        return self.reply(200,rt.models.models(caller,rt.pricing))
+                    if not is_post and (path in OPENROUTER_GETS or ENDPOINTS_PATH.fullmatch(path)):
+                        return self.reply(200,rt.openrouter_get(path,self.path.partition("?")[2],caller))
                     if not is_post and path=="/bridge/v1/model-capabilities":
                         return self.reply(200,rt.models.capabilities(caller))
                     if not is_post and path.startswith("/bridge/v1/jobs/"):
@@ -577,7 +682,8 @@ class ApiServer:
                         except ValueError:raise BridgeError(400,"invalid_request","請求期限無效。") from None
                     if path=="/bridge/v1/preflight":
                         spec=rt.preflight(body,caller,deadline)
-                        return self.reply(200,{"ready":True,"model":spec.model["id"],"subscription_verified":False,"expires_in_s":5})
+                        return self.reply(200,{"ready":True,"model":spec.model["id"],"subscription_verified":False,"expires_in_s":5,
+                                               "ignored_parameters":list(getattr(spec,'ignored',[]))})
                     def disconnected():
                         return bool(select.select([self.connection],[],[],0)[0] and self.connection.recv(1,socket.MSG_PEEK)==b'')
                     task=rt.submit(body,caller,length,self.headers.get("X-AIEA-Request-Id"),deadline,protocol,

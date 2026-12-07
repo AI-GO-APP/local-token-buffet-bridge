@@ -1,6 +1,7 @@
 """Outbound, bounded batch relay. Content and credentials remain in RAM."""
 from concurrent.futures import ThreadPoolExecutor
 import math
+import re
 import random
 import threading
 import time
@@ -11,6 +12,7 @@ import uuid
 import certifi
 
 from . import secret
+from .service import ENDPOINTS_PATH
 from .limits import MAX_REQUEST_BYTES, MAX_RELAY_WORK_BYTES
 from .capacity import STANDARD_CONCURRENCY, CONTROL_CONCURRENCY, is_inference_request
 from .relay_transport import Connections, COST_HEADERS, NoRedirect, parse_json, TransportError
@@ -35,6 +37,9 @@ def allowed_path(method, path):
         path in {'/api/v1/models', '/v1/models', '/api/v1/chat/completions', '/v1/chat/completions',
                  '/api/alpha/decisions', '/bridge/v1/jobs', '/bridge/v1/preflight',
                  '/bridge/v1/model-capabilities', '/bridge/v1/models/refresh', '/bridge/v1/models/probe'}
+        or path in {'/api/v1/key', '/api/v1/tools'}
+        or method == 'GET' and bool(re.fullmatch(r'/api/v1/generation\?id=gen-[0-9a-f]{32}', path))
+        or method == 'GET' and bool(ENDPOINTS_PATH.fullmatch(path))
         or path.startswith('/bridge/v1/jobs/') or path.startswith('/bridge/v1/receipts/'))
 
 
