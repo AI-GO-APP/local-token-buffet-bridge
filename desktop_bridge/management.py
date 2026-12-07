@@ -39,7 +39,8 @@ def codex_token(value):
     """A ChatGPT personal access token: ``at-`` and printable ASCII only. Never logged or echoed."""
     if not isinstance(value, str): raise ValueError()
     value = value.strip()
-    if not value.startswith(device_accounts.TOKEN_PREFIX) or not 8 <= len(value) <= 8192: raise ValueError()
+    low, high = secret.LENGTHS[secret.CODEX_TOKEN]
+    if not value.startswith(device_accounts.TOKEN_PREFIX) or not low <= len(value) <= high: raise ValueError()
     if not all(33 <= ord(c) <= 126 for c in value): raise ValueError()
     return value
 from .tunnel import Tunnel

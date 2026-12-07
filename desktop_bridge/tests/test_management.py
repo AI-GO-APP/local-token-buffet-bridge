@@ -310,7 +310,7 @@ def test_shared_claude_token_and_device_codex_account(console, monkeypatch):
     assert request(manager, "/manage/codex-login", {"id": "x"})[0] == 400
     assert request(manager, "/manage/keys/codex-login", {"id": "x"})[0] == 400
     # Plan B: a ChatGPT personal access token, validated, never echoed.
-    for bad in ("sk-" + "x" * 40, "at-", "at-" + "x" * 20 + " y", 5, "at-" + "x" * 9000):
+    for bad in ("sk-" + "x" * 40, "at-", "at-" + "x" * 16, "at-" + "x" * 20 + " y", 5, "at-" + "x" * 9000):
         assert request(manager, "/manage/codex-token", {"token": bad})[0] == 400
     assert request(manager, "/manage/codex-token", {"token": " at-" + "z" * 40 + "\n"})[0] == 200
     assert saved[-1] == ("codex-access-token", "at-" + "z" * 40)

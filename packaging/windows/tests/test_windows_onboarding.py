@@ -190,9 +190,8 @@ def test_first_install_daily_start_update_and_reinstall_are_distinct(wizard, mon
 def test_ready_subscription_is_never_logged_in_or_logged_out(wizard, monkeypatch):
     monkeypatch.setattr(onboarding.providers, 'status', lambda *_, **__: {'ready': True})
     monkeypatch.setattr(onboarding.subprocess, 'Popen', lambda *_a, **_k: pytest.fail('must not change a ready login'))
-    # Per-key CLI profiles: Codex signs in inside the wizard key's profile, so it waits for that key.
-    with pytest.raises(ValueError):
-        wizard.login('codex')
+    # D-56: the device Codex account needs no key first; a ready login opens nothing.
+    wizard.login('codex')
     wizard.login('claude')
 
 

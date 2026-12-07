@@ -171,3 +171,13 @@ def test_logout_removes_the_device_login_and_copies(tmp_path, copies, monkeypatc
     assert ran == [(["codex-cli", "logout"], str(account))]
     assert not (account / "auth.json").exists() and not (profile.codex / "auth.json").exists()
     assert accounts.mode(tmp_path) is None
+
+
+@pytest.mark.skipif(os.name != "nt", reason="DPAPI round trip; Keychain is covered on macOS")
+def test_token_lengths_match_between_api_and_storage(tmp_path):
+    long_token = "at-" + "k" * 5000
+    secret.save_named(tmp_path, secret.CODEX_TOKEN, long_token)
+    assert secret.load_named(tmp_path, secret.CODEX_TOKEN) == long_token
+    assert accounts.access_token(tmp_path) == long_token
+    with pytest.raises(ValueError): secret.save_named(tmp_path, secret.CLAUDE_TOKEN, "s" * 1025)
+    with pytest.raises(ValueError): secret.save_named(tmp_path, secret.CODEX_TOKEN, "at-" + "k" * 8190)

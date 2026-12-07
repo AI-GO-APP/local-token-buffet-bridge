@@ -58,6 +58,8 @@ def load(directory,*,pending=False):
 CLAUDE_TOKEN = "claude-oauth-token"
 # D-56: optional ChatGPT personal access token (`at-`) for the device Codex account.
 CODEX_TOKEN = "codex-access-token"
+# Accepted token lengths; the management API validates with the same values.
+LENGTHS = {CLAUDE_TOKEN: (20, 1024), CODEX_TOKEN: (20, 8192)}
 
 
 def _named_account(directory, name):
@@ -74,7 +76,8 @@ def save_named(directory, name, value):
     """Store a device-level token the owner pasted (`claude setup-token` output or a Codex
     personal access token); DPAPI/Keychain only."""
     path = named_path(directory, name)
-    if not isinstance(value, str) or not 20 <= len(value) <= 1024 or any(c.isspace() for c in value):
+    low, high = LENGTHS[name]
+    if not isinstance(value, str) or not low <= len(value) <= high or any(c.isspace() for c in value):
         raise ValueError("Token 格式無效。")
     if uses_keychain():
         from .keychain import Keychain

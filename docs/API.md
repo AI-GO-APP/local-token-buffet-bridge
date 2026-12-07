@@ -98,7 +98,7 @@ R-32／D-54 每把 KEY 隔離目錄另加：
 |---|---|
 | POST `/manage/claude-token` | body 只能是 `{"token":"..."}`（20–1024 字、不含空白）保存共用 Claude 長效 token，或 `{"clear":true}` 刪除；完成後重新檢查登入。token 不回傳、不寫 log。 |
 | POST `/manage/codex-login` | D-56：body 必須是 `{}`。在裝置 Codex 帳號目錄開啟官方 `codex login` 終端機，由擁有者完成；不讀、不複製擁有者自己的 Codex 登入。0.9.22 以前的 `/manage/keys/codex-login` 已移除（400）。 |
-| POST `/manage/codex-token` | D-56：`{"token":"at-…"}`（去頭尾空白後 8–8192 字、`at-` 開頭、只含可見 ASCII）保存 ChatGPT 個人存取 token，或 `{"clear":true}` 刪除；其他形狀 400。token 不回傳、不寫 log。 |
+| POST `/manage/codex-token` | D-56：`{"token":"at-…"}`（去頭尾空白後 20–8192 字、`at-` 開頭、只含可見 ASCII）保存 ChatGPT 個人存取 token，或 `{"clear":true}` 刪除；其他形狀 400。token 不回傳、不寫 log。 |
 | POST `/manage/codex-logout` | D-56：body 必須是 `{}`。在帳號目錄執行官方 `codex logout`，並刪除帳號登入檔與發給 KEY 的副本；不影響已保存的 token。 |
 
 `GET /manage/state` 的 `auth.claude` 多 `token_set`（boolean，只表示有無保存），`auth.codex` 依 D-56 多 `mode`（`token`／`login`／null）、`token_set`、`login_set`（boolean，只表示有無設定），`ready` 為裝置帳號從檢查用目錄看到的狀態（ChatGPT 登入或個人存取 token 才算）；0.9.21 的 `keys` 已移除。推論錯誤新增 503 `profile_isolation`（找不到 KEY 的隔離目錄）與 503 `session_isolation`（KEY 的 `CODEX_HOME` 出現 AGENTS.md／AGENTS.override.md），都在啟動 CLI 前回傳、不計 calls_started。`/manage/settings` 的 `inference_resident` 只接受 0（常駐預熱停用），`capacity.warm_supported_providers` 為 `[]`。設定精靈 `login` 的 codex 開啟裝置帳號的登入（D-56，不需先建立 KEY），claude 改開 `claude setup-token`；新增 action `claude-token`（body 只能是 `{"token"}`）保存同一共用 token。
