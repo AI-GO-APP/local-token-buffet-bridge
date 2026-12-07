@@ -104,14 +104,14 @@ codex login status
 依 R-32／D-54，Bridge 推論不使用上面你在自己終端機的登入，而是每把 client KEY 用自己的隔離目錄：
 
 - Claude：在終端機執行 `claude setup-token`，把產生的長效 token 貼到管理台「Claude」的「設定」（或精靈的 Claude 步驟）。所有 KEY 共用這一組 token；token 以 DPAPI／Keychain 保存，不要貼進聊天或 repo。
-- Codex：在管理台 KEY 列表按該 KEY 的「Codex 登入」，於開啟的終端機用 ChatGPT 訂閱登入。每把含 Codex 的 KEY 各登入一次；升級到此版本後既有 KEY 也要各登入一次。
+- Codex（D-56）：在管理台「Codex」的「設定」按「開啟登入」，於開啟的終端機用 ChatGPT 訂閱登入；或貼上 ChatGPT 個人存取 token（`at-` 開頭）。這是裝置帳號，所有 KEY 共用、只登入一次，與你終端機的 `codex login` 無關。0.9.21 已在某把 KEY 登入過的，升級後自動沿用為裝置帳號。
 
 你自己終端機的 Claude／Codex 登入、設定與記憶不受影響，也不會被 Bridge 讀取。
 
 ## 6. 換帳號、換方案或續約
 
 1. 管理台暫停接單，等待進行中的工作完成（`byo_setup.py pause`、`wait-idle`）。
-2. 本人在終端機執行 `claude auth login` 或 `codex logout` 後再 `codex login`，用新帳號登入。
+2. Bridge 用的帳號：Claude 重新執行 `claude setup-token` 並貼上新 token；Codex 在管理台「Codex」設定按「登出這個帳號」後「開啟登入」，或換貼 token。KEY、URL、裝置都不變。你自己終端機的 `claude`／`codex` 登入另外處理，與 Bridge 無關。
 3. 用第 4 節確認，再恢復接單（`resume`）。
 
 完整流程與資料保留見 [裝置及帳號生命週期](DEVICE-IDENTITY.md)。只是續約或升級同一帳號的方案，不需要重新登入。

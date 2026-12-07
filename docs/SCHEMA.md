@@ -63,7 +63,7 @@ startup 不在 settings 表，是 Windows HKCU Run／平台啟動設定；隔離
 
 沒有 expires 欄位，KEY 長效直到撤銷／輪替。完整隨機 KEY 不寫 DB；建立／輪替一次回傳。輪替以同一交易建立新 KEY 並撤銷舊 KEY，保留 label／providers／rpm／profile_id（同一隔離目錄與 Codex 登入延續）。
 
-profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（目錄權限 0700）。撤銷後若沒有其他有效 KEY 使用同一 profile_id 即刪除該目錄；啟動時清除沒有有效 KEY 對應的目錄。`profiles/00000000000000000000000000000000` 是 Claude 長效 token 檢查用的探測目錄，不屬於任何 KEY、不被清除。目錄內只有 CLI 自己寫入的設定與登入，Bridge 不複製使用者主帳號的 `auth.json`／憑證進去。
+profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（目錄權限 0700）。D-56：保留目錄 `profiles/c0de0000000000000000000000000000` 是裝置 Codex 帳號（`codex/auth.json`、`auth.lock`），`profiles/00000000000000000000000000000000` 是登入狀態檢查用目錄；兩者都不是 KEY，撤銷與清除孤兒目錄都跳過。KEY 的 `codex/auth.json`／`auth.lock` 是指向帳號目錄的符號連結，不允許符號連結時為副本；使用 token 時不存在。裝置 secret 另有 `codex-access-token`（DPAPI／Keychain，ChatGPT 個人存取 token），與 `claude-oauth-token` 同樣只以環境變數交給子程序。撤銷後若沒有其他有效 KEY 使用同一 profile_id 即刪除該目錄；啟動時清除沒有有效 KEY 對應的目錄。`profiles/00000000000000000000000000000000` 是 Claude 長效 token 檢查用的探測目錄，不屬於任何 KEY、不被清除。目錄內只有 CLI 自己寫入的設定與登入，Bridge 不複製使用者主帳號的 `auth.json`／憑證進去。
 
 ### requests
 

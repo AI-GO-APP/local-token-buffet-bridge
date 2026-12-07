@@ -117,8 +117,8 @@ def test_mac_setup_open_and_prompt_do_not_deploy_or_change_login(wizard, monkeyp
     from desktop_bridge import macos_onboarding as mac
     monkeypatch.setattr(mac.providers, 'status', lambda *_, **__: {'ready': True})
     monkeypatch.setattr(mac.subprocess, 'run', lambda *_a, **_k: pytest.fail('ready login must not open Terminal'))
-    # Per-key CLI profiles: Codex signs in inside the wizard key's profile, so it waits for that key.
-    with pytest.raises(ValueError): wizard.login('codex')
+    # D-56: a ready device Codex account opens nothing and needs no key first.
+    wizard.login('codex')
     wizard.login('claude')
     prompt = wizard.prompt()['prompt']
     assert 'macOS' in prompt and 'byo_setup.py' in prompt
@@ -187,7 +187,7 @@ def test_mac_update_failure_restores_manifest_and_restarts_original(tmp_path, mo
     assert receipt['status'] == 'failed' and receipt['recovered']
 
 
-def test_wizard_codex_login_uses_the_wizard_key_profile_and_claude_token_is_pasted(wizard, monkeypatch):
+def test_wizard_codex_login_uses_the_device_account_and_claude_token_is_pasted(wizard, monkeypatch):
     from desktop_bridge import windows_onboarding as shared
     saved, opened, consoles = [], [], []
     monkeypatch.setattr(shared, 'cloud_accounts', lambda *_: [])
@@ -198,11 +198,9 @@ def test_wizard_codex_login_uses_the_wizard_key_profile_and_claude_token_is_past
     monkeypatch.setattr(wizard, 'open_console', lambda name, command, env: consoles.append(command))
     wizard.login('claude')
     assert consoles == [['claude-cli', 'setup-token']]
-    with pytest.raises(ValueError): wizard.login('codex')
-    kid, _ = wizard.store.create_key('wizard')
-    value = wizard.load(); value['key_id'] = kid; wizard.save(value)
+    # D-56: no key needed first; the login goes to the device account profile, never a key's.
     wizard.login('codex')
-    assert opened == [next(k['profile_id'] for k in wizard.store.keys() if k['id'] == kid)]
+    assert opened == ['c0de' + '0' * 28]
     wizard.action('claude-token', {'token': ' sk-ant-oat01-' + 'x' * 40 + ' '}); wait_job(wizard)
     assert saved == ['sk-ant-oat01-' + 'x' * 40]
     with pytest.raises(ValueError): wizard.action('claude-token', {'token': 'x' * 40, 'other': 1})

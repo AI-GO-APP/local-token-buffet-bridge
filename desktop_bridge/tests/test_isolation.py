@@ -120,14 +120,17 @@ def test_profile_id_must_be_a_plain_hex_id(tmp_path):
         with pytest.raises(ValueError): KeyProfile(tmp_path,bad)
 
 
-def test_one_keys_login_generation_never_vouches_for_another(tmp_path,monkeypatch):
+def test_codex_login_generation_follows_the_device_account(tmp_path,monkeypatch):
+    # D-56: one device Codex account; switching it invalidates every key's evidence at once.
+    from desktop_bridge import device_accounts
     monkeypatch.setattr(providers,"executable",lambda provider,settings:provider+".exe")
     generation=REAL_AUTH_GENERATION
     a,b=KeyProfile(tmp_path,"a"*32).ensure(),KeyProfile(tmp_path,"b"*32).ensure()
     assert generation("codex",{},a)!=generation("codex",{},b)
-    before=generation("codex",{},a)
-    (a.codex/"auth.json").write_text("{}",encoding="utf-8")
-    assert generation("codex",{},a)!=before
+    before=(generation("codex",{},a),generation("codex",{},b))
+    (device_accounts.account_profile(tmp_path).ensure().codex/"auth.json").write_text("{}",encoding="utf-8")
+    after=(generation("codex",{},a),generation("codex",{},b))
+    assert after[0]!=before[0] and after[1]!=before[1]
 
 
 # --- Claude ---------------------------------------------------------------------------------

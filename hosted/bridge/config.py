@@ -35,7 +35,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-VERSION = "0.9.22"
+VERSION = "0.9.23"
 _SOURCE_RE = re.compile(r"^BRIDGE_KEY__([A-Z0-9_]{1,40})$")
 
 

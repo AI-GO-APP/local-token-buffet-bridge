@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.10：以 core 0.9.23 重新打包 Windows internal 安裝器，帶入裝置層級的 LLM 帳號（D-56）。安裝器更新不部署 Worker，沿用原 URL／device／KEY；0.9.21 已在某把 KEY 登入的 Codex 自動沿用為裝置帳號。
 - Windows 0.9.9：以 core 0.9.22 重新打包 Windows internal 安裝器，帶入 OpenRouter 牌價與用量回傳對齊（D-55）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.8：以 core 0.9.21 重新打包 Windows internal 安裝器，帶入每把 KEY 的 CLI 隔離目錄（R-32／D-54）。安裝器更新不部署 Worker，沿用原 URL／device／KEY；升級後既有 KEY 須各自登入一次 Codex、Claude 須貼上長效 token。
 - Windows 0.9.7：以 core 0.9.20 重新打包 Windows internal 安裝器，帶入 OpenRouter 參數相容（D-51～D-53）。安裝器更新不部署 Worker；新 GET 路徑與回應 header 經公開 HTTPS 需擁有者把原 Worker 更新到 0.9.7-relay。
@@ -9,6 +10,13 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.23] - 2026-12-07
+
+- 裝置層級的 LLM 帳號（D-56）：Codex 改為一個裝置帳號，所有 KEY 共用，取代 0.9.21 的每把 KEY 各自登入；Claude 維持一組裝置 setup-token。兩者都不是擁有者自己的 CLI 登入，換帳號不改 KEY、URL、device 或 Worker，下一個請求即用新帳號。
+- Codex 裝置帳號兩種設定：管理台「開啟登入」在保留目錄 `profiles/c0de0000…` 執行官方 `codex login`，各 KEY 的 `auth.json`／`auth.lock` 以符號連結共用（不允許符號連結時改複製，到期前先由帳號目錄刷新）；或貼上 ChatGPT 個人存取 token（`at-`，DPAPI／Keychain 保存為 `codex-access-token`，以 `CODEX_ACCESS_TOKEN` 交給子程序，優先於登入）。
+- 管理 API：新增 `/manage/codex-login`、`/manage/codex-token`、`/manage/codex-logout`，移除 `/manage/keys/codex-login`；`state.auth.codex` 改回 `mode`、`token_set`、`login_set`，移除 `keys`。管理台 KEY 列表移除「Codex 登入」欄，改在 Codex 卡片「設定」。設定精靈的 Codex 登入不再需要先建立 KEY。
+- 升級：0.9.21 每把 KEY 已有的 Codex 登入，第一把被使用的會搬為裝置帳號（已有裝置帳號時不覆蓋），不需重新登入。
 
 ## [0.9.22] - 2026-12-07
 

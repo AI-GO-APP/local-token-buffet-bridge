@@ -22,7 +22,7 @@ class CodexResource:
             command = (providers.codex_command(settings,profile=profile,cancel=cancel,key_profile=home) if profile != 'standard'
                        else providers.codex_command(settings,key_profile=home))
             self.session = CodexSession(command, self.cwd,
-                providers.environment(home, 'codex'), cancel, max(.001, deadline - time.monotonic()),
+                providers.environment(home, 'codex', settings), cancel, max(.001, deadline - time.monotonic()),
                 generation=providers.auth_generation('codex', settings, home),profile=profile)
             self.handshake_seconds = time.monotonic() - began
         except BaseException:

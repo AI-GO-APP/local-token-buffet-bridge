@@ -15,7 +15,7 @@ import urllib.error
 
 import certifi
 
-from . import byo, providers, secret
+from . import byo, device_accounts, providers, secret
 from .handoff import integration
 from .key_profiles import PROBE_ID
 from .windows_release import atomic_json, stable_entry
@@ -179,22 +179,10 @@ class Onboarding:
         threading.Thread(target=run, daemon=True, name='windows-onboarding-' + name).start()
         return {'ok': True, 'status': 'running'}
 
-    def onboarding_profile(self):
-        """The CLI profile of the key this wizard created, if it may use Codex."""
-        key_id = self.load().get('key_id')
-        key = next((k for k in self.store.keys() if k['id'] == key_id and not k['revoked_ts']
-                    and 'codex' in json.loads(k['providers'])), None)
-        return self.store.key_profile(key['profile_id']) if key else None
-
     def isolated_ready(self, provider):
-        """Readiness as inference sees it: the shared Claude token, or the wizard key's own Codex login."""
-        if provider == 'claude':
-            profile = self.store.key_profile(PROBE_ID)
-        else:
-            profile = self.onboarding_profile()
-            if profile is None:
-                return False
-        return bool(providers.status(provider, self.store, key_profile=profile)['ready'])
+        """Readiness as inference sees it (D-56): the device Claude token or device Codex account,
+        checked from a scratch key profile; never the owner's own CLI login."""
+        return bool(providers.status(provider, self.store, key_profile=self.store.key_profile(PROBE_ID))['ready'])
 
     def open_console(self, name, command, env):
         previous = self.login_processes.get(name)
@@ -242,11 +230,8 @@ class Onboarding:
         if active:
             raise ValueError('Wait for active requests before logging in.')
         if provider == 'codex':
-            # Per-key CLI profiles: Codex signs in inside the wizard key's own profile.
-            profile = self.onboarding_profile()
-            if profile is None:
-                raise ValueError('Create the long-lived key before the Codex login.')
-            return providers.open_codex_login(self.store, profile)
+            # D-56: one device Codex account shared by every key; never the owner's ~/.codex.
+            return providers.open_codex_login(self.store, device_accounts.account_profile(self.store.directory))
         # Claude: the owner's own CLI prints a long-lived subscription token, which
         # the owner pastes back; the owner's own Claude Code login is not changed.
         self.open_console(provider, [providers.executable('claude', self.store), 'setup-token'], providers.environment())

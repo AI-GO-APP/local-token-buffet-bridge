@@ -7,8 +7,9 @@ never share a directory, so no instruction file, memory, history, cache or
 login state crosses keys. The owner's own ~/.claude and ~/.codex are never
 read or written by inference.
 
-Rotation keeps the profile (the new key inherits profile_id, and with it the
-Codex login); revocation deletes it. Not to be confused with
+Rotation keeps the profile (the new key inherits profile_id); revocation deletes
+it. The Codex login is device-level (D-56): a key's auth.json only links to, or
+copies, the reserved account profile, so deleting a key never deletes the login. Not to be confused with
 ``inference_profile`` (the Codex Chat flag profile).
 """
 from __future__ import annotations
@@ -23,6 +24,9 @@ _ID = re.compile(r"[a-f0-9]{32}")
 PARTS = ("home", "claude", "codex", "work")
 # Scratch profile for device-level checks of the shared Claude token; never a key.
 PROBE_ID = "0" * 32
+# Device Codex account (D-56, desktop_bridge.device_accounts); never a key, never pruned.
+ACCOUNT_IDS = {"c0de" + "0" * 28}
+RESERVED = {PROBE_ID} | ACCOUNT_IDS
 
 
 def root(directory):
@@ -68,8 +72,9 @@ class KeyProfile:
 
 
 def remove(directory, profile_id):
-    """Delete a profile, including its Codex login. Best effort; startup prune retries."""
-    if isinstance(profile_id, str) and _ID.fullmatch(profile_id) and profile_id != PROBE_ID:
+    """Delete a key's profile. Its auth.json links are removed, never the device login they point
+    to (D-56). Best effort; startup prune retries."""
+    if isinstance(profile_id, str) and _ID.fullmatch(profile_id) and profile_id not in RESERVED:
         shutil.rmtree(root(directory)/profile_id, ignore_errors=True)
 
 
@@ -78,7 +83,7 @@ def prune(directory, active_ids):
     base = root(directory)
     if not base.is_dir():
         return
-    keep = set(active_ids) | {PROBE_ID}
+    keep = set(active_ids) | RESERVED
     for entry in base.iterdir():
         if entry.is_dir() and not entry.is_symlink() and _ID.fullmatch(entry.name) and entry.name not in keep:
             shutil.rmtree(entry, ignore_errors=True)
