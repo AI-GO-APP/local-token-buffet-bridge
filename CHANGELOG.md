@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.12：以 core 0.9.25 重新打包 Windows internal 安裝器，帶入 Claude 長效 token 自動保存（D-57）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.11：以 core 0.9.24 重新打包 Windows internal 安裝器，帶入管理台模型帳號卡片與精靈文案修正。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.10：以 core 0.9.23 重新打包 Windows internal 安裝器，帶入裝置層級的 LLM 帳號（D-56）。安裝器更新不部署 Worker，沿用原 URL／device／KEY；0.9.21 已在某把 KEY 登入的 Codex 自動沿用為裝置帳號。
 - Windows 0.9.9：以 core 0.9.22 重新打包 Windows internal 安裝器，帶入 OpenRouter 牌價與用量回傳對齊（D-55）。安裝器更新不部署 Worker，沿用原 URL／device／KEY。
@@ -11,6 +12,12 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.25] - 2026-12-07
+
+- Windows 的 Claude 長效 token 自動保存（D-57）：精靈與管理台的「開啟授權」改在 Bridge 主控台小程式（`aigo-bridge.exe claude-setup-token`）裡執行官方 `claude setup-token`，結束後自動擷取印出的 token 並以 DPAPI 保存，不需複製貼上。擷取不到時視窗保留 token，不再一結束就關閉（原本擁有者看不到 token）。
+- 管理 API 新增 `POST /manage/claude-login`（body `{}`，同一時間只開一個）；管理台 Claude「設定」新增「開啟授權」按鈕。macOS 仍在 Terminal 執行，由擁有者貼上。
+- 文件：AI agent 若在 Claude／Codex 桌面 App 的沙箱內，Windows Setup 與首次啟動必須在沙箱外執行（沙箱會把 AppData 重導到 App 的 `Packages\…\LocalCache`）；新增 0.9.11 收據。
 
 ## [0.9.24] - 2026-12-07
 
