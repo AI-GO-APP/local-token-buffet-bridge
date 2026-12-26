@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.19：以 core 0.9.32 重新打包 Windows internal 安裝器，帶入 jobs 期限修正（D-62）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.18：以 core 0.9.31 重新打包 Windows internal 安裝器；安裝內容的功能不變（D-61 只移除 repo 內舊產品線）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.17：以 core 0.9.30 重新打包 Windows internal 安裝器，帶入測試模型只列可用模型。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.16：以 core 0.9.29 重新打包 Windows internal 安裝器，帶入 Cloudflare 授權與 Worker 部署合一（D-60）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
@@ -18,6 +19,11 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.32] - 2026-12-26
+
+- 修正：經公開 HTTPS 送出的 `/bridge/v1/jobs` 不再被 Worker 的 90 秒往返期限中止，執行上限依 `timeout_s`（D-62）。只改裝置端，Worker 不必重新部署。
+- 開發相依 `semver` 7.8.5 → 7.8.6（GHSA-rfgr-cjwv-66j6，範圍解析 ReDoS）。
 
 ## [0.9.31] - 2026-12-08
 

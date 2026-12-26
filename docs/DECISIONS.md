@@ -1,5 +1,7 @@
 # 產品決策紀錄
 
+**D-62 採用 2026-12-26：公開網址送出的 jobs 不受轉送往返期限限制。** Worker 對每個請求都設最長 90 秒的往返期限，裝置端轉送時一律以 `X-Bridge-Deadline` 帶給本機服務，`POST /bridge/v1/jobs` 也套用，因此經公開 HTTPS 送出的 job 約 90 秒就以 408 中止，`timeout_s`（預設 600 秒）只對 loopback 有效；2026-12-24 四次約 88 秒的 Opus 失敗與此相符。現在裝置端轉送 jobs 的送出請求時不帶這個期限，執行上限只看 `timeout_s`。送出與查詢本身仍是短請求，照舊受 90 秒往返限制；同步 API 不變。只改裝置端，Worker 不必重新部署。
+
 **D-61 採用 2026-12-08：移除平台 Hosted App 產品線。** 現行產品是使用者自有 Cloudflare Worker 轉接的本機 Bridge，與平台 Hosted App 無關。舊產品線的 `hosted/`（部署成 Hosted App 的 FastAPI Bridge）、`worker/`（向 Hosted Bridge enroll 的本機 worker）、`clients/` 與 `examples/`（呼叫 Hosted Bridge 的 priority／session／enrollment／串流 API，現行 Bridge 不提供），以及只為它存在的 spikes（S2–S5）、tools（Hosted 部署、端到端、mock、sync_clients）與 CI 工作一併移除，原始碼留在 Git 歷史。Core Release 不再附 worker／clients 檔案，只放 CHANGELOG 段落；`version.py` 只同步 `desktop_bridge/__init__.py`。安裝包本來就不含這些程式，也不需要 httpx、fastapi 等套件。`desktop/` 仍由 macOS 舊桌面封裝使用，不在此次範圍。
 
 **D-60 採用 2026-12-08：Cloudflare 授權與 Worker 部署在同一處完成。** 精靈原本把「登入 Cloudflare」與「部署 Worker」拆成兩步，設定頁則只有手動網址與 Device Secret，沒有授權或部署。現在精靈合併為一步「授權 Cloudflare 並部署 Worker」（① 官方登入 ② 明確選自有帳戶 ③ 部署並綁定），全程四步；設定頁「Cloudflare Worker」卡使用同一元件與同一組後端動作（login／refresh／deploy），完成安裝後也能重新授權或重新部署，沿用原 URL、device 與 Key。手動網址、Device Secret 與 Named Tunnel 保留在進階摺疊。
