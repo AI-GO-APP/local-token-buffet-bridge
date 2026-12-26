@@ -334,6 +334,19 @@ def test_forward_preserves_local_error_receipt_and_cost_headers(tmp_path, server
     finally: relay.stop(); store.close()
 
 
+@pytest.mark.parametrize('path,bounded', [('/bridge/v1/jobs', False), ('/api/v1/chat/completions', True),
+    ('/bridge/v1/preflight', True)])
+def test_public_round_trip_deadline_does_not_bound_a_submitted_job(tmp_path, path, bounded):
+    store = Store(tmp_path); relay = Relay(store, 0); seen = []
+    relay.session.local.exchange = lambda *args, **kwargs: seen.append(args[2]) or (202, b'{}', {})
+    relay.session.results.json = lambda *args, **kwargs: {'accepted': True}
+    item = work(); item['path'] = path
+    try:
+        relay.forward(item, 'https://synthetic.invalid', 'synthetic')
+        assert ('X-Bridge-Deadline' in seen[0]) is bounded
+    finally: relay.stop(); store.close()
+
+
 @pytest.mark.parametrize('category,status,retry', [('io',None,True),('timeout',None,True),
     ('http_status',503,True),('http_status',401,False),('http_status',403,False),('protocol',None,False)])
 def test_only_computed_result_is_redelivered_without_repeating_local_request(tmp_path, category, status, retry):

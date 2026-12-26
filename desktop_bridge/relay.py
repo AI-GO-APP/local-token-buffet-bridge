@@ -205,8 +205,9 @@ class Relay:
         result = None
         try:
             if session.stop.is_set(): return
-            headers = {'Authorization': work['authorization'], 'Content-Type': 'application/json',
-                       'X-Bridge-Deadline': str(work['deadline'])}
+            headers = {'Authorization': work['authorization'], 'Content-Type': 'application/json'}
+            # The relay deadline bounds one public round trip; a job outlives its submission (D-62).
+            if work['path'] != '/bridge/v1/jobs': headers['X-Bridge-Deadline'] = str(work['deadline'])
             if work.get('request_id'): headers['X-AIEA-Request-Id'] = work['request_id']
             timeout = max(.001, min(self.store.get('timeout_s') + 10, work['deadline'] / 1000 - time.time() + 5))
             status, raw, costs = session.local.exchange(f'http://127.0.0.1:{self.port}', work['path'], headers,

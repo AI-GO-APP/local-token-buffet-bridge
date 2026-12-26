@@ -8,7 +8,7 @@
 2. 階段 1：驗證前保留名額；驗證＋排隊＋執行合計至多 64，執行上限 1–64。有效工作依入隊順序 FIFO；queued 取消／撤 Key／逾時移除 spec 並釋放名額，只完成一次。新 profile 64/64；舊明確 workers 缺 pending 者保留原受理容量，明確改設定才加大排隊。
 3. 階段 2：僅自有 noul/probabilities 固定型別驗證，保留 duplicate Key、bool、有限值、欄位／長度、0–1、總和容差、順序／tie／confidence 語意。解析上限 1 MB／深度 4。外部 schema 不走快速路徑，維持四個一次性隔離程序及原平台預算。
 
-同步本機受理時固定 min(90 秒、timeout_s、X-Bridge-Deadline)；jobs 使用 min(timeout_s、外部 deadline)，都包含驗證與排隊。schema 等名額最多 30 秒、執行最多 3 秒，且都不得超過剩餘期限。CLI stdin 寫入也可取消／逾時；程序清理完成才標 terminated。公開 Worker 斷線沒有完整取消傳播，只依原 deadline 限制，不自動重送。
+同步本機受理時固定 min(90 秒、timeout_s、X-Bridge-Deadline)；jobs 使用 timeout_s（loopback 呼叫端自帶 X-Bridge-Deadline 時取較小者；經 Worker 轉送不帶往返期限，D-62），都包含驗證與排隊。schema 等名額最多 30 秒、執行最多 3 秒，且都不得超過剩餘期限。CLI stdin 寫入也可取消／逾時；程序清理完成才標 terminated。公開 Worker 斷線沒有完整取消傳播，只依原 deadline 限制，不自動重送。
 
 ## 正確性放行門檻
 
