@@ -114,3 +114,5 @@ R-33／D-51～D-53（2026-12-07）：source 與 CI 層級以合成 runner 驗證
 D-56（2026-12-07）：source 層級驗證保留帳號目錄不被撤銷或清除、符號連結模式多把 Key 共用並看到刷新與換帳號、刪除 Key 不刪帳號、0.9.21 單把 Key 登入搬為裝置帳號且不覆蓋、複製模式只在帳號未變時回收 Key 刷新、到期前先刷新、token 模式只傳 `CODEX_ACCESS_TOKEN` 並移除登入檔、無法解密不退回、登出刪除帳號與副本、管理端點驗證 token 形狀且不回傳。真帳號登入一次後推論、B 方案個人存取 token 的訂閱計費、擁有者 `claude logout` 不影響 setup-token，需擁有者實測後另附收據，未驗證前不宣稱。
 
 D-55（2026-12-07）：以合成資料驗證分段價「大於」門檻、原順序後者覆蓋、UTC 時段跨午夜與星期條件、無法辨識條件拒絕定價、cache_discount 計算、列表價目保留 OpenRouter 原始字串與 overrides、快取過期刷新與失敗退避、Key 用量在保留期刪除與清除紀錄後不變且日／週／月分項正確，以及 Key／generation／models／endpoints 含 OpenRouter OpenAPI 必填欄位（`desktop_bridge/tests/test_pricing_parity.py`）。必填欄位清單取自 2026-12-07 的 openrouter.ai/openapi.json。未驗：真訂閱推論下的 cache_discount 數值；經公開 HTTPS 讀取仍需 Worker 0.9.7-relay。
+
+D-62（2026-12-26）：公開 HTTPS 送出的 jobs 超過 90 秒仍能完成，Windows 0.9.18／0.9.19 前後對照與原裝置更新見 [0.9.19 收據](qa/2026-12-26-windows-0919.md)。
