@@ -9,6 +9,7 @@ import ctypes
 import io
 import json
 import os
+import re
 import sys
 import threading
 
@@ -227,7 +228,8 @@ def run(header, data):
                      'text': ''.join(w['word'] for w in s['words']), 'words': s['words']} for s in segments]
     if language == 'zh':
         from opencc import OpenCC
-        convert = OpenCC('s2twp').convert
+        taiwan = OpenCC('s2twp').convert
+        def convert(text): return full_width(taiwan(text))
         for segment in segments:
             segment['text'] = convert(segment['text'])
             for word in segment['words']: word['word'] = convert(word['word'])
@@ -235,6 +237,12 @@ def run(header, data):
         segment['text'] = segment['text'].strip()
         if not header.get('words'): segment.pop('words')
     return {'duration': round(len(audio) / RATE, 2), 'language': language, 'segments': [s for s in segments if s['text']]}
+
+
+def full_width(text):
+    """Whisper writes Chinese with ASCII punctuation; keep it only between Latin text and numbers."""
+    marks = dict(zip(',?!:;.', '，？！：；。'))
+    return re.sub(r'(?<=[\u4e00-\u9fff])[,?!:;.]|[,?!:;](?=[\u4e00-\u9fff])', lambda m: marks[m[0]], text)
 
 
 def yield_to_owner():

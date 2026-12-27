@@ -48,7 +48,7 @@ D-59：模型清單來自裝置帳號本身，成功時快取 24 小時、失敗
 |---|---|
 | model | 必填，只有 `local/whisper-large-v3-diarized`；其他值 404。 |
 | input_audio | 必填 `{data, format}`。FFmpeg 能解的格式都收，影片取第一條聲音軌；`pcm` 為無標頭 16-bit LE、16 kHz、單聲道。不收 `url` 與 multipart。 |
-| language | 選填 ISO-639-1；省略時自動判斷。中文輸出一律轉為台灣繁體。 |
+| language | 選填 ISO-639-1；省略時自動判斷。中文輸出一律轉為台灣繁體、全形標點。 |
 | response_format | `json`（預設，只有 text）或 `verbose_json`。 |
 | diarize | 選填 boolean，需搭配 verbose_json。**verbose_json 預設就有語者**，`false` 可關閉。 |
 | timestamp_granularities | `segment`、`word`；含 `word` 時另回 `words`。 |
