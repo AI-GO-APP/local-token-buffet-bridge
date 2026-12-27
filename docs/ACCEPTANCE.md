@@ -47,7 +47,7 @@ Windows 0.9.0 已整合安全修補及 Jev／模型查詢，合併發布並升�
 | A-09 真安裝更新 | R-12：Setup→A→B、簽章／hash、排空、等待viewer退出、重啟、Key／URL／資料不變 | `tools/verify_installer_update.py`與Windows runner；公開HTTPS更新另驗，不能只看loopback |
 | A-10 文件可交接 | R-13：入口／七份產品文件／隨包文件／schema與API覆蓋／歷史區隔 | `tools/check_product_docs.py`、build_resources、人工語意對照；不以聊天摘要代替 |
 | A-11 全機單實例 | R-21：不同 profile／port／安裝目錄／OS 使用者／TS session 不能多開；同 profile 喚回、拒絕不改 DB、正常／異常退出釋鎖；關窗與停止語意清楚 | 原子鎖及真 subprocess 競爭、隔離 HTTP、資料回讀；Mac [本輪 QA](qa/2026-10-23-macos-single-instance.md)，Windows [issue #20 收據](qa/2026-10-23-windows-machine-runtime.md)，須另驗真標準使用者與 TS session |
-| A-13 錄音轉錄 | R-34：同步與 jobs 皆可用、語者與時間正確、不擋推論、內容不落盤、未安裝 503 | `test_transcription.py`、Worker relay 測試；真實引擎與公開 HTTPS 待發布後驗收 |
+| A-13 錄音轉錄 | R-34：同步與 jobs 皆可用、語者與時間正確、不擋推論、內容不落盤、未安裝 503 | `test_transcription.py`、Worker relay 測試；公開 HTTPS 已驗（0.9.20，見 [收據](qa/2026-12-27-windows-0920.md)） |
 | A-12 Mac Release | R-22：現行包可匿名下載、hash／來源吻合、真下載安裝及原裝置升級／HTTPS通過 | [Mac 發布驗收](qa/2026-10-23-macos-release.md)、Mac release workflow／download smoke／既有 Key／設定前後回讀 |
 
 ## 既有證據：0.7.2
@@ -117,3 +117,5 @@ D-56（2026-12-07）：source 層級驗證保留帳號目錄不被撤銷或清�
 D-55（2026-12-07）：以合成資料驗證分段價「大於」門檻、原順序後者覆蓋、UTC 時段跨午夜與星期條件、無法辨識條件拒絕定價、cache_discount 計算、列表價目保留 OpenRouter 原始字串與 overrides、快取過期刷新與失敗退避、Key 用量在保留期刪除與清除紀錄後不變且日／週／月分項正確，以及 Key／generation／models／endpoints 含 OpenRouter OpenAPI 必填欄位（`desktop_bridge/tests/test_pricing_parity.py`）。必填欄位清單取自 2026-12-07 的 openrouter.ai/openapi.json。未驗：真訂閱推論下的 cache_discount 數值；經公開 HTTPS 讀取仍需 Worker 0.9.7-relay。
 
 D-62（2026-12-26）：公開 HTTPS 送出的 jobs 超過 90 秒仍能完成，Windows 0.9.18／0.9.19 前後對照與原裝置更新見 [0.9.19 收據](qa/2026-12-26-windows-0919.md)。
+
+D-63（2026-12-27）：錄音轉錄的發布、公開 HTTPS 驗收與原裝置更新（含一次更新中止）見 [0.9.20／0.9.21 收據](qa/2026-12-27-windows-0920.md)。

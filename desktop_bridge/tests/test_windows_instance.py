@@ -174,3 +174,19 @@ sys.stdin.readline();owner.close()
         for child in children:
             if child.poll() is None: child.stdin.write('stop\n'); child.stdin.flush()
             child.communicate(timeout=15)
+
+
+def test_update_ignores_an_exited_viewer_whose_pid_is_still_held(tmp_path):
+    """An open handle keeps an exited PID reserved; the updater must not stop there with the service down."""
+    from desktop_bridge.windows_console import wait_for_exit
+    child = subprocess.Popen([sys.executable, '-c', ''], creationflags=subprocess.CREATE_NO_WINDOW)
+    child.wait(timeout=15)  # Popen still owns the process handle here.
+    (tmp_path / 'windows-console.json').write_text(json.dumps({'pid': child.pid, 'mode': 'closed'}), encoding='utf-8')
+    wait_for_exit(tmp_path, timeout=1)
+    assert child.returncode == 0
+
+
+def test_update_ignores_a_pid_now_used_by_another_program(tmp_path):
+    from desktop_bridge.windows_console import wait_for_exit
+    (tmp_path / 'windows-console.json').write_text(json.dumps({'pid': os.getpid()}), encoding='utf-8')
+    wait_for_exit(tmp_path, timeout=0)
