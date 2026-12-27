@@ -237,12 +237,28 @@ def run(header, data):
     return {'duration': round(len(audio) / RATE, 2), 'language': language, 'segments': [s for s in segments if s['text']]}
 
 
+def yield_to_owner():
+    """Below-normal priority, but no power throttling.
+
+    Windows slows down children of a windowless app; that made one recording take
+    96 s instead of 43 s, while the owner only needs us to give way when busy.
+    """
+    class Throttling(ctypes.Structure):
+        _fields_ = [('Version', ctypes.c_uint32), ('ControlMask', ctypes.c_uint32), ('StateMask', ctypes.c_uint32)]
+    kernel = ctypes.WinDLL('kernel32')
+    kernel.GetCurrentProcess.restype = ctypes.c_void_p
+    kernel.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    kernel.SetProcessInformation.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
+    process, state = kernel.GetCurrentProcess(), Throttling(1, 1, 0)  # execution speed: controlled, off
+    lowered = kernel.SetPriorityClass(process, 0x4000)
+    return bool(lowered and kernel.SetProcessInformation(process, 4, ctypes.byref(state), ctypes.sizeof(state)))
+
+
 def main():
     # Libraries may print; keep the real stdout for the single JSON answer.
     answer = os.fdopen(os.dup(1), 'wb'); os.dup2(2, 1)
     os.environ.update(HF_HUB_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1')
-    if os.name == 'nt':  # Meetings may be transcribed while the owner is working.
-        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
+    if os.name == 'nt': yield_to_owner()
     try:
         header = json.loads(sys.stdin.buffer.readline(65536))
         result = run(header, sys.stdin.buffer.read())

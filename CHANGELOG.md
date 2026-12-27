@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.21：以 core 0.9.34 重新打包 Windows internal 安裝器，帶入轉錄速度修正。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.20：以 core 0.9.33 重新打包 Windows internal 安裝器，帶入錄音轉錄與語者分離端點（D-63）。安裝器更新不部署 Worker，沿用原 URL／device／Key；轉錄元件另外安裝。
 - Windows 0.9.19：以 core 0.9.32 重新打包 Windows internal 安裝器，帶入 jobs 期限修正（D-62）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.18：以 core 0.9.31 重新打包 Windows internal 安裝器；安裝內容的功能不變（D-61 只移除 repo 內舊產品線）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
@@ -20,6 +21,11 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.34] - 2026-12-27
+
+- 修正安裝版的錄音轉錄只有一半速度：Windows 對背景程式的子程序降速，10 分鐘錄音要 96 秒，修正後 43 秒。
+- 轉錄程序改為真的使用較低優先權，電腦忙碌時讓出處理器；先前的設定沒有生效。
 
 ## [0.9.33] - 2026-12-27
 
