@@ -26,6 +26,10 @@ response_format 與工具參數 schema 先檢查 aggregate ≤256 KiB、≤8192 
 
 Worker 範本把正在讀 body 的工作一併計入總上限 9，body 讀取 deadline 15 秒。**Windows 更新不會自動部署 Worker**；既有 BYO 安裝者須另行授權更新原 Worker，沿用帳戶／名稱／DEVICE_KEY／URL／Key。來源測試通過不代表雲端部署已修補。
 
+## 錄音轉錄（D-63）
+
+錄音來自持有 Key 的呼叫端，由 FFmpeg 解碼，因此只在用完即丟的子程序處理：Windows 置於 kill-on-close Job，取消、逾時或撤 Key 立即結束；環境變數只留系統與路徑項，不帶任何憑證；引擎設為離線，不下載模型。錄音只走 stdin、逐字稿只走 stdout，不寫檔；stderr 丟棄，錯誤只回固定分類。單次 3 小時、排隊 8 筆、期限 1 小時，另受每把 Key 的 RPM 與總容量限制。元件的套件與模型都以 SHA-256 鎖定，`component.json` 只接受元件目錄內的相對路徑。
+
 ## 依賴與供應鏈
 
 Windows builder 最低 Python 3.14.9／OpenSSL 3.5.9／certifi 2026.10.19；實際值與 CA SHA256 寫入 self-test。此 CA 修補對應 [certifi 維護者公告](https://github.com/certifi/python-certifi/security/advisories/GHSA-6q48-6c7w-9gw2)。版本基線是當期最低要求，仍需持續 CVE 查詢。

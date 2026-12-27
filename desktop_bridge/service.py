@@ -18,7 +18,7 @@ from .capacity import STANDARD_CONCURRENCY
 from .schema_guard import validate_instances
 from .execution_budget import Budget, scope, timed
 
-from . import __version__, providers
+from . import __version__, providers, transcription
 from .contract import validate, for_model, heal_json, provider_allows, PROVIDER_NAMES, PROVIDER_SLUGS
 from .errors import BridgeError
 from .limits import MAX_REQUEST_BYTES
@@ -35,6 +35,12 @@ FALLBACK_ERRORS = {'provider_authentication', 'rate_limit_exceeded', 'model_not_
 
 OPENROUTER_GETS = {'/api/v1/generation', '/api/v1/key', '/api/v1/tools'}
 ENDPOINTS_PATH = re.compile(r'/api/v1/models/([A-Za-z0-9][A-Za-z0-9_.-]{0,63})/([A-Za-z0-9][A-Za-z0-9_.:-]{0,127})/endpoints')
+
+
+def request_protocol(body):
+    """Request kind of a shared endpoint (jobs, preflight), told apart by body shape."""
+    if transcription.is_body(body):return 'transcription'
+    return 'decisions' if isinstance(body,dict) and ('state' in body or 'questions' in body) else 'chat'
 
 
 def ignored_header(names):
@@ -70,11 +76,12 @@ class Task:
     enqueued: float | None = None
     disconnected: object = None
     routing: dict = field(default_factory=dict)
+    synchronous: bool = True
     key_profile: object = None  # The caller key's isolated CLI profile.
 
 
 class Runtime:
-    def __init__(self,store,runner=None,pricing=None,model_catalog=None,*,max_workers=None,max_pending=None):
+    def __init__(self,store,runner=None,pricing=None,model_catalog=None,*,max_workers=None,max_pending=None,transcriber=None):
         self.store=store
         self.runner=runner or providers.infer
         self.pricing=pricing or Catalog(store.directory)
@@ -95,6 +102,7 @@ class Runtime:
         self.tasks={}
         self.rate=defaultdict(deque)
         self.stopped=False
+        self.transcriber=transcriber or transcription.run
         resident=store.get('inference_resident')
         self.validate_resident(resident,workers)
         if resident and sys.platform != 'darwin':
@@ -141,11 +149,26 @@ class Runtime:
                     'queued_requests':sum(t.phase in {'validating','queued'} for t in self.tasks.values()),
                     'running_requests':sum(t.phase=='running' for t in self.tasks.values()),
                     'shared_provider_capacity':True,
+                    'transcription':self.transcription_state(),
                     'relay_transport': self.relay.snapshot() if getattr(self,'relay',None) else None,
                     'claude_metadata_rechecks': self.status_reads.snapshot(),
                     'warm_pool':self.cli_pool.snapshot() if self.cli_pool else {'resident_target':0,'idle':0,'total':0},
                     # Per-key CLI profiles: no key-less prewarmed CLI on any platform.
                     'warm_supported_providers':[]}
+
+    def transcription_state(self):
+        with self.lock:
+            pending=sum(t.protocol=='transcription' and not t.done.is_set() for t in self.tasks.values())
+        return {'available':self.transcriber is not transcription.run or transcription.component(self.store.directory) is not None,
+                'model':transcription.MODEL,'pending':pending,'max_pending':transcription.MAX_PENDING}
+
+    def capabilities(self,caller,refresh=False):
+        """Chat models plus the transcription engine, which has no provider or list price."""
+        state=self.transcription_state()
+        return {**self.models.capabilities(caller,refresh=refresh),
+                'transcription':{'model':state['model'],'available':state['available'],'diarization':True,
+                                 'max_speakers':8,'max_seconds':transcription.MAX_SECONDS,
+                                 'max_sync_seconds':transcription.MAX_SYNC_SECONDS}}
 
     def configure_capacity(self,workers,pending,resident=None):
         self.validate_capacity(workers,pending)
@@ -178,13 +201,20 @@ class Runtime:
             self.slots=threading.BoundedSemaphore(pending)
             self.condition.notify_all()
 
+    def _runnable(self):
+        """Oldest request that may start now. The GPU takes one transcription at a time (D-63);
+        later ones stay queued without holding an execution slot, so other requests pass them."""
+        if self.running_tasks>=self.max_workers:return None
+        gpu_busy=any(t.phase=='running' and t.protocol=='transcription' for t in self.tasks.values())
+        return next((item for item in self.waiting if not (gpu_busy and item[0].protocol=='transcription')),None)
+
     def _worker(self):
         while True:
             with self.condition:
-                while not self.stopped and (not self.waiting or self.running_tasks>=self.max_workers):
+                while not self.stopped and (item:=self._runnable()) is None:
                     self.condition.wait()
                 if self.stopped:return
-                task,spec=self.waiting.popleft()
+                self.waiting.remove(item);task,spec=item;item=None
                 task.phase='running'
                 self.running_tasks+=1
                 task.budget.timings['queue_wait_ms']=time.monotonic()-task.enqueued
@@ -247,7 +277,11 @@ class Runtime:
         if caller is None: raise BridgeError(401,"authentication","Key 無效或已撤銷。")
         return caller
 
-    def validate_request(self,body,caller,protocol):
+    def validate_request(self,body,caller,protocol,synchronous=True):
+        if protocol=='transcription':
+            spec=transcription.validate(body,synchronous)
+            if not self.transcription_state()['available']:raise transcription.not_installed()
+            return spec
         validator=validate_decisions if protocol=="decisions" else validate
         settings=self.store
         if isinstance(body,dict) and body.get("model") in (None,"auto","openrouter/auto") and not body.get("models"):
@@ -308,7 +342,7 @@ class Runtime:
             quote=self.pricing.quote(spec.model)
 
     def preflight(self,body,caller,deadline=None):
-        protocol='decisions' if isinstance(body,dict) and ('state' in body or 'questions' in body) else 'chat'
+        protocol=request_protocol(body)
         if self.stopped or not self.store.get("accepting"):
             raise BridgeError(503,"device_paused","服務目前暫停接單。")
         with self.lock:
@@ -338,15 +372,18 @@ class Runtime:
                     task=self.tasks.get(row["id"])
                     if task:return task
                     raise BridgeError(409,"request_already_processed","請求已受理，不會重新執行。")
+            if protocol=='transcription' and self.transcription_state()['pending']>=transcription.MAX_PENDING:
+                raise BridgeError(429,"queue_full","等待轉錄的工作已滿，請稍後再試。")
             now=time.monotonic(); history=self.rate[caller["id"]]
             while history and history[0]<now-60: history.popleft()
             if len(history)>=caller["rpm"]: raise BridgeError(429,"rate_limit_exceeded","這把 Key 已達每分鐘上限。")
             if not self.slots.acquire(blocking=False): raise BridgeError(429,"queue_full","同時推論已達裝置容量。")
             rid=uuid.uuid4().hex
-            seconds=min(self.store.get('timeout_s'),90 if synchronous else float('inf'))
+            limit=transcription.TIMEOUT_SECONDS if protocol=='transcription' else self.store.get('timeout_s')
+            seconds=min(limit,90 if synchronous else float('inf'))
             fixed_deadline=min(deadline if deadline is not None else float('inf'),time.time()+seconds)
             task=Task(rid,caller['id'],time.time(),deadline=fixed_deadline,protocol=protocol,disconnected=disconnected,
-                      key_profile=self.key_profile(caller))
+                      synchronous=synchronous,key_profile=self.key_profile(caller))
             task.budget=Budget(time.monotonic()+max(0,fixed_deadline-time.time()),task.cancel)
             try:
                 self.store.insert_request({"id":rid,"key_id":caller["id"],
@@ -359,7 +396,7 @@ class Runtime:
         try:
             with scope(task.budget),timed('validation_ms'):
                 task.budget.check()
-                spec=self.validate_request(body,caller,protocol)
+                spec=self.validate_request(body,caller,protocol,synchronous)
                 self.check_execution(task,task.deadline)
             with self.condition:
                 # stop() can race the validation thread after its last check.
@@ -369,8 +406,9 @@ class Runtime:
                 if len(history)>=caller['rpm']:
                     raise BridgeError(429,'rate_limit_exceeded','這把 Key 已達每分鐘上限。')
                 history.append(now)
-                task.routing={'model':spec.model['id'],'provider':spec.model['provider'],
-                    'question_count':len(spec.questions) if isinstance(spec,DecisionSpec) else 0}
+                task.routing=({'model':transcription.MODEL,'provider':transcription.PROVIDER} if protocol=='transcription' else
+                    {'model':spec.model['id'],'provider':spec.model['provider'],
+                     'question_count':len(spec.questions) if isinstance(spec,DecisionSpec) else 0})
                 task.enqueued=time.monotonic();task.phase='queued'
                 self.waiting.append((task,spec))
                 needed=min(self.max_workers,sum(t.phase in {'queued','running'} for t in self.tasks.values()))
@@ -437,7 +475,32 @@ class Runtime:
 
     def execute(self,task,spec):
         with scope(task.budget):
-            self._execute(task,spec)
+            if task.protocol=='transcription':self._transcribe(task,spec)
+            else:self._execute(task,spec)
+
+    def _transcribe(self,task,spec):
+        """One recording, one worker process, one at a time; never falls back to a paid model (D-63)."""
+        start=time.monotonic();terminal={}
+        try:
+            self.check_execution(task,task.deadline)
+            self.store.update_request(task.id,status='running',started_ts=time.time(),calls_started=1,**task.routing)
+            with timed('inference_ms'):
+                value=self.transcriber(spec,self.store.directory,task.cancel,task.budget.remaining())
+            self.check_execution(task,task.deadline)
+            task.result=transcription.response(spec,value)
+            task.pricing_headers={'X-Generation-Id':'gen-'+task.id}
+            terminal=dict(status='completed',http_status=200,finished_ts=time.time(),calls_completed=1,cost_usd=0,
+                duration_ms=round((time.monotonic()-start)*1000),output_bytes=len(task.result['text'].encode()),finish_reason='stop')
+        except BridgeError as error:
+            task.error=BridgeError(error.status,error.category,error.message,error.parameter)
+            terminal=dict(status='cancelled' if error.category=='cancelled' else 'failed',http_status=error.status,
+                error_code=error.category,finished_ts=time.time(),duration_ms=round((time.monotonic()-start)*1000))
+        except Exception:
+            task.error=BridgeError(500,'server','服務無法完成此請求；請檢查本機狀態。')
+            terminal=dict(status='failed',http_status=500,error_code='server',finished_ts=time.time())
+        finally:
+            spec=value=None
+            self._finish(task,**terminal)
 
     def _execute(self,task,spec):
         start=time.monotonic()
@@ -590,7 +653,7 @@ class Runtime:
                 'native_tokens_cached':row['cached_tokens'],'num_media_prompt':None,'num_input_audio_prompt':0,
                 'num_media_completion':0,'num_search_results':0,'num_fetches':0,'web_search_engine':None,
                 'origin':'','usage':row['cost_usd'],'is_byok':False,'external_user':None,
-                'api_type':'completions' if row['protocol']!='decisions' else None,'preset_id':None,'router':None,
+                'api_type':'completions' if row['protocol'] not in ('decisions','transcription') else None,'preset_id':None,'router':None,
                 'provider_responses':None,'user_agent':None,'http_referer':None,'data_region':'global',
                 'workspace_id':None,'session_id':None,'response_cache_source_id':None,'billed_duration_ms':None}}
         match=ENDPOINTS_PATH.fullmatch(path)
@@ -675,13 +738,13 @@ class ApiServer:
                     if not is_post and (path in OPENROUTER_GETS or ENDPOINTS_PATH.fullmatch(path)):
                         return self.reply(200,rt.openrouter_get(path,self.path.partition("?")[2],caller))
                     if not is_post and path=="/bridge/v1/model-capabilities":
-                        return self.reply(200,rt.models.capabilities(caller))
+                        return self.reply(200,rt.capabilities(caller))
                     if not is_post and path.startswith("/bridge/v1/jobs/"):
                         rid=path.removeprefix("/bridge/v1/jobs/")
                         if not len(rid)==32 or any(c not in "0123456789abcdef" for c in rid):
                             raise BridgeError(404,"not_found","找不到工作。")
                         return self.reply(200,rt.get_job(rid,caller))
-                    if not is_post or path not in {"/api/v1/chat/completions","/v1/chat/completions","/api/alpha/decisions","/bridge/v1/jobs","/bridge/v1/preflight","/bridge/v1/models/refresh","/bridge/v1/models/probe"}:
+                    if not is_post or path not in {"/api/v1/chat/completions","/v1/chat/completions","/api/alpha/decisions","/bridge/v1/jobs","/bridge/v1/preflight","/bridge/v1/models/refresh","/bridge/v1/models/probe",*transcription.PATHS}:
                         raise BridgeError(404,"not_found","找不到端點。")
                     if self.headers.get("Transfer-Encoding"):
                         raise BridgeError(400,"invalid_request","請使用 Content-Length，P1 不接受 chunked request。")
@@ -697,10 +760,9 @@ class ApiServer:
                     except (ValueError,UnicodeError,RecursionError): raise BridgeError(400,"invalid_request","Request body 不是合法 JSON。") from None
                     if path=="/bridge/v1/models/refresh":
                         if body!={}: raise BridgeError(400,"invalid_request","refresh body 必須是空 object。")
-                        return self.reply(200,rt.models.capabilities(caller,refresh=True))
-                    protocol='decisions' if path=='/api/alpha/decisions' else 'chat'
-                    if path=='/bridge/v1/jobs' and isinstance(body,dict) and ('state' in body or 'questions' in body):
-                        protocol='decisions'
+                        return self.reply(200,rt.capabilities(caller,refresh=True))
+                    protocol='decisions' if path=='/api/alpha/decisions' else 'transcription' if path in transcription.PATHS else 'chat'
+                    if path=='/bridge/v1/jobs':protocol=request_protocol(body)
                     if path=='/bridge/v1/models/probe':
                         if not isinstance(body,dict) or set(body)-{'model','protocol'} or not isinstance(body.get('model'),str):
                             raise BridgeError(400,'invalid_request','probe 僅接受 model 與可選 protocol。')
@@ -718,7 +780,7 @@ class ApiServer:
                         except ValueError:raise BridgeError(400,"invalid_request","請求期限無效。") from None
                     if path=="/bridge/v1/preflight":
                         spec=rt.preflight(body,caller,deadline)
-                        return self.reply(200,{"ready":True,"model":spec.model["id"],"subscription_verified":False,"expires_in_s":5,
+                        return self.reply(200,{"ready":True,"model":transcription.MODEL if isinstance(spec,transcription.TranscriptionSpec) else spec.model["id"],"subscription_verified":False,"expires_in_s":5,
                                                "ignored_parameters":list(getattr(spec,'ignored',[]))})
                     def disconnected():
                         return bool(select.select([self.connection],[],[],0)[0] and self.connection.recv(1,socket.MSG_PEEK)==b'')

@@ -17,12 +17,13 @@ Base URL `https://<自己的-worker>.<自己的-subdomain>.workers.dev/api/v1`�
 | GET `/api/v1/generation?id=gen-…` | R-33：同 Key 的已知 metadata；D-55 起回 OpenRouter 全部必填欄位：`total_cost`／`usage`（牌價估值）、`cache_discount`（快取價目省下的 USD，快取寫入較貴時為負，無快取 token 為 null）、`finish_reason`／`native_finish_reason`、token 明細、`latency`（總耗時 ms）、`generation_time`（CLI 推論 ms）；Bridge 沒有的資料（upstream、app、BYOK、媒體／搜尋計數等）為 null 或 0。不含內容。收據依 `retention_days` 刪除後 404；其他 Key 或不存在 404，id 格式錯誤 400。 |
 | GET `/api/v1/key` | R-33／D-55：OpenRouter 全部必填欄位。`usage` 為本 Key 終身累計牌價成本，`usage_daily`／`usage_weekly`（週一起）／`usage_monthly` 依 UTC 計；刪除或清除收據不減少。輪替後的新 Key 從 0 起算（與 OpenRouter 新 Key 相同）。`limit`／`limit_remaining`／`limit_reset`／`effective_budget` 為 null、`budgets` 空、BYOK 用量 0（訂閱餘額不可查）；`rate_limit` 回本 Key RPM。 |
 | GET `/api/v1/tools` | R-33：Bridge 提供的 server tools，目前空清單（D-53）。 |
-| GET `/bridge/v1/model-capabilities` | scope 下的模型、native id、availability／checked_at／expires_at 與 Decisions 驗證證據；不推論。 |
+| GET `/bridge/v1/model-capabilities` | scope 下的模型、native id、availability／checked_at／expires_at 與 Decisions 驗證證據；另有 `transcription`（model、available、diarization、max_speakers、max_seconds、max_sync_seconds）。不推論。 |
 | POST `/bridge/v1/models/refresh` | 空 object 重新讀取裝置帳號的 Codex／Claude 模型清單並一起刷新 OpenRouter 牌價（D-59），不推論；短時間重複刷新合併，參見下方快取規則。 |
 | POST `/bridge/v1/models/probe` | 僅接受 model 與 protocol（chat／decisions）；固定合成輸入的真實推論，消耗用量／限流，沒有自訂 prompt。 |
 | POST `/api/alpha/decisions` | Jev 相容 state／questions body；200 answers 與 input_tokens／output_tokens／cost，逐題隔離、依原順序呼叫。不是 Jev 模型或校準機率。 |
 | POST `/api/v1/chat/completions`、`/v1/chat/completions` | 200 標準非串流 completion，或明確 error；不以 202 取代 completion。 |
-| POST `/bridge/v1/jobs` | 同推論 body；202 `{id,status,created}`。Bridge 擴充，適合排隊／長工作。 |
+| POST `/api/v1/audio/transcriptions`、`/v1/audio/transcriptions` | D-63：錄音轉文字＋語者分離，OpenRouter STT 格式；同步，錄音 10 分鐘以內。需要選配元件，見下方「錄音轉錄」。 |
+| POST `/bridge/v1/jobs` | 同推論 body（Chat、Decisions 或轉錄，依 body 形狀判斷）；202 `{id,status,created}`。Bridge 擴充，適合排隊／長工作。 |
 | GET `/bridge/v1/jobs/{id}` | 同 Key 查詢；有 RAM result 回標準 completion；結果過期描述為 expired／410，HTTP 本身仍可為 200。 |
 | POST `/bridge/v1/preflight` | 驗 Key／模型／參數／目前接單與容量，回 ready、model、subscription_verified:false、expires_in_s；不是實際訂閱或價格推論成功證明。 |
 | GET `/bridge/v1/receipts/{uuid}` | 同 Key 依 client request UUID 查執行與 billing metadata；原文過期後仍可取得已知計量。 |
@@ -33,6 +34,41 @@ Base URL `https://<自己的-worker>.<自己的-subdomain>.workers.dev/api/v1`�
 Decisions／模型查詢完整欄位與範例見 [專用指南](JEV-COMPATIBILITY.md)。Decisions 必填實際 model／state／questions，支援 noul、choice、score，最多 100 題；不接受 auto，不暗中換模型或重試。逐次按 CLI 回報實際模型核對後計價，再加總每次已計算成本，保留 cache／reasoning 細項；模型缺失／不符時回 502 並標記未知計量，不以請求模型捏造金額。失敗後同 Key receipt 的 billing_status.complete／calls_started／calls_completed 區分已知成本與未完整計量，未知不是零。jobs／preflight 亦接受 Decisions body，去重包含 protocol 與問題／criteria 順序；trace／state／questions 不落地。
 
 D-59：模型清單來自裝置帳號本身，成功時快取 24 小時、失敗 300 秒後重試；Bridge 啟動時、每 24 小時、refresh 與帳號登入狀態變動時重新讀取，並一起刷新 OpenRouter 牌價。Codex 用 app-server model/list（含 hidden），清單外的已登錄模型標為 unavailable `not_in_account_catalog` 並從模型列表移除；Claude 用 stream-json initialize 取得 /model 選單，只新增模型（Claude 也接受選單外的明確 ID）。成功／失敗推論證據 60 秒；登入檔／CLI 設定變動使證據失效，執行中偵測變動即停止後續題目。GET／refresh 不建立推論 thread／turn，也不送任何訊息。相同登入下 refresh 最短 5 秒合併，避免持 Key 者反覆啟動 CLI 探查；登入世代改變不等待此間隔。這些變更只更新 repo Worker 範本，既有 Cloud 端點需另外授權部署；不得以本機通過宣稱新 HTTPS 路徑已驗證。
+
+## 錄音轉錄與語者分離（D-63）
+
+用裝置自己的顯示卡執行，不消耗 Claude／Codex 訂閱；任何有效 Key 都能用，不看來源 scope。
+
+```json
+{"model": "local/whisper-large-v3-diarized", "language": "zh", "response_format": "verbose_json",
+ "input_audio": {"data": "<base64，不加 data: 前綴>", "format": "mp3"}}
+```
+
+| 欄位 | 規則 |
+|---|---|
+| model | 必填，只有 `local/whisper-large-v3-diarized`；其他值 404。 |
+| input_audio | 必填 `{data, format}`。FFmpeg 能解的格式都收，影片取第一條聲音軌；`pcm` 為無標頭 16-bit LE、16 kHz、單聲道。不收 `url` 與 multipart。 |
+| language | 選填 ISO-639-1；省略時自動判斷。中文輸出一律轉為台灣繁體。 |
+| response_format | `json`（預設，只有 text）或 `verbose_json`。 |
+| diarize | 選填 boolean，需搭配 verbose_json。**verbose_json 預設就有語者**，`false` 可關閉。 |
+| timestamp_granularities | `segment`、`word`；含 `word` 時另回 `words`。 |
+| prompt、keyterms | 選填，提示專有名詞；合併後取前 2,000 字。 |
+| temperature | 選填 0–1。 |
+| provider、user、session_id、trace | 接受但無作用。其他欄位 400。 |
+
+回應：`text`、`usage: {seconds, cost: 0}`；verbose_json 另有 `task`、`language`、`duration`、`segments[]`（`id`、`start`、`end`、`text`、`speaker`）。`speaker` 是依首次發言順序從 0 起的整數，**只在同一次請求內有意義**，最多 8 人；無法判斷時省略。header 有 `X-Generation-Id`。
+
+- **長度**：同步 10 分鐘；`/bridge/v1/jobs` 3 小時。兩者都受 32 MiB body 上限，建議先轉成單聲道 24 kbps mp3（1 小時約 11 MB）。
+- **時間**：RTX 3060 Ti 實測約為錄音長度的 1/10。一次只跑一段，其餘排隊，最多 8 筆，超過 429 `queue_full`。jobs 結果在記憶體保留 10 分鐘。
+- **錯誤**：503 `transcription_unavailable`（未安裝元件、顯示卡不可用）；400 無法解碼或沒有聲音；413 太長；502 `transcription_failed`。失敗不改用其他服務。
+
+安裝元件（在裝 Bridge 的電腦執行一次，約 4 GB；需要 Python 3.12 或 3.13）：
+
+```powershell
+python tools/setup_transcription.py --data-dir "<Bridge 資料目錄>"
+```
+
+`--check` 驗證、`--remove` 移除。Bridge 不必重啟，也不受 Bridge 更新影響。沒有 NVIDIA 顯示卡時會改用 CPU，比錄音長度慢，只適合短音檔。
 
 ## 頂層參數矩陣
 

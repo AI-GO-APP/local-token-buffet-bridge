@@ -132,7 +132,7 @@ test('outer build header preserves the original actor identity and response',asy
  }}};
  const res=await worker.fetch(new Request('https://test.workers.dev/health'),env);
  assert.equal(actor,'primary-device');
- assert.equal(res.headers.get('X-Bridge-Relay-Version'),'0.9.7-relay');
+ assert.equal(res.headers.get('X-Bridge-Relay-Version'),'0.9.8-relay');
  assert.equal(res.headers.get('Cache-Control'),'no-store');
  assert.equal((await res.json()).version,'legacy');
 });
@@ -231,6 +231,8 @@ for(const [method,path,body] of [
  ['GET','/bridge/v1/model-capabilities',null],
  ['POST','/bridge/v1/models/refresh',{}],
  ['POST','/bridge/v1/models/probe',{model:'synthetic',protocol:'decisions'}],
+ ['POST','/api/v1/audio/transcriptions',{model:'local/whisper-large-v3-diarized',input_audio:{data:'AAAA',format:'mp3'}}],
+ ['POST','/v1/audio/transcriptions',{model:'local/whisper-large-v3-diarized',input_audio:{data:'AAAA',format:'mp3'}}],
  ['POST','/api/alpha/decisions',{model:'synthetic',state:{text:'合成'},questions:{q:{type:'noul',instructions:'Synthetic?'}},provider:{data_collection:'deny'}}]
 ]) test(`new ${method} ${path} forwards unchanged once without storage`,async()=>{
  const r=new DeviceRelay({storage:{put(){throw Error('storage forbidden')}}},{DEVICE_KEY:device});

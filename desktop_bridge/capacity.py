@@ -23,4 +23,5 @@ def is_inference_request(method, path):
     return method == "POST" and path in {
         "/api/v1/chat/completions", "/v1/chat/completions", "/api/alpha/decisions",
         "/bridge/v1/jobs", "/bridge/v1/models/probe",
+        "/api/v1/audio/transcriptions", "/v1/audio/transcriptions",
     }
