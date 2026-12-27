@@ -79,7 +79,7 @@ python tools/setup_transcription.py --data-dir "<Bridge 資料目錄>"
 | models、route | 選填，最多 16 個模型 id；`route` 只接受 `fallback`。`model` 為主、`models` 依序備援；省略 model 時 models[0] 為主。只在前一模型尚無用量且屬推論前失敗（未登入、限流、模型不可用、無牌價、CLI 不可用）時切換；回應 model 為實際模型（D-52）。 |
 | stream | 選填 boolean，省略／false；true 回 400 unsupported_parameter（D-53）。 |
 | stream_options、cache_control、trace | 選填 object 或 null；驗證型別後丟棄。CLI 自動快取，`usage.prompt_tokens_details.cached_tokens` 如實回報；cache_control 也可放在 content part。 |
-| response_format | 選填 object：text、json_object、object 根 json_schema；校驗定義與實際輸出，格式失敗 502。工具提案模式不可另指定非 null response_format。 |
+| response_format | 選填 object：text、json_object、object 根 json_schema；校驗定義與實際輸出，格式失敗 502。schema 以 `additionalProperties:false` 禁止的多餘欄位會先移除再驗證（D-64），其他不符仍為 502。工具提案模式不可另指定非 null response_format。 |
 | reasoning、reasoning_effort | effort low／medium／high／xhigh／max；兩者衝突 400。reasoning 另收 enabled（true 且無 effort 時設 medium；false 依政策回報）、exclude、max_tokens（不可與 effort 並用）、summary、context、mode；後四者與 effort minimal／none 尚無等價 CLI 控制，依 parameter_policy 處理。 |
 | user、session_id | 選填 string，最多 256 字；驗證後丟棄，不作身分或持久對話。 |
 | metadata | 選填 object，最多16組，Key≤64字、string value≤512字；驗證後丟棄，不入 log。 |
