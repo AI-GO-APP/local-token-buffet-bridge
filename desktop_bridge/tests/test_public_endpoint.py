@@ -19,7 +19,7 @@ def test_old_worker_online_does_not_mean_new_routes_available(monkeypatch):
     result=inspect('https://owner.example')
     assert result['online'] and result['worker_version']=='0.3.4-relay'
     assert all(r['state']=='unsupported' for r in result['routes'].values())
-    assert len(seen)==5
+    assert len(seen)==6
     assert all(not req.has_header('Authorization') for req in seen)
     assert all(req.data in (None,b'{}') for req in seen)
 
@@ -30,7 +30,7 @@ def test_evidence_expires_and_cannot_follow_a_changed_origin(tmp_path,monkeypatc
     assert status.snapshot()['state']=='unchecked'
     now=[1000.]
     monkeypatch.setattr('desktop_bridge.public_endpoint.time.time',lambda:now[0])
-    monkeypatch.setattr('desktop_bridge.public_endpoint.inspect',lambda _: {'checked_at':now[0], 'worker_version':'0.9.0-relay','online':True,'routes':{n:{'state':'reachable','http_status':401} for n in ('decisions','capabilities','refresh','probe')}})
+    monkeypatch.setattr('desktop_bridge.public_endpoint.inspect',lambda _: {'checked_at':now[0], 'worker_version':'0.9.0-relay','online':True,'routes':{n:{'state':'reachable','http_status':401} for n in ('decisions','capabilities','refresh','probe','transcription')}})
     assert status.check()['state']=='routes_reachable'
     status.observe('https://owner.example/api/v1','openai/gpt-6-astra','decisions',{'success':True,'http_status':200,'cost_usd':.01})
     assert status.snapshot()['tests'][0]['protocol']=='decisions'
@@ -46,7 +46,7 @@ def test_handoff_states_public_gap_instead_of_promising_deployment(tmp_path):
     store=Store(tmp_path);store.set('public_url','https://owner.example')
     assert '不能當成外網已驗證' in integration(store)['prompt']
     info=integration(store,public_status={'state':'needs_update','worker_version':'0.3.4-relay','checked_at':1000,'tests':[]})
-    assert 'Decisions／模型探索尚不可交付' in info['prompt']
+    assert 'Decisions／模型探索／轉錄可能尚不可交付' in info['prompt']
     assert info['public_status']['state']=='needs_update'
     store.close()
 

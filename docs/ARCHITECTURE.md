@@ -27,6 +27,7 @@ flowchart LR
 | 本機 Relay | `desktop_bridge/relay.py`：出站 poll、同步有效 Key digests、RAM 轉送、結果回送與退避重連。不開入站公網 port。 |
 | Inference API | `service.py`：loopback HTTP、Bearer Key、RPM／佇列、jobs／receipt、狀態與取消。 |
 | 參數／工具 | `contract.py`、`tool_contract.py`：嚴格驗證；工具提案轉結構化輸出，再校驗原 schema；不執行呼叫端工具。 |
+| 轉錄 | `transcription.py`（契約、元件檢查、子程序）、`transcription_worker.py`（在元件自己的 Python 執行：解碼、Whisper、語者分離）。元件在 profile 的 `transcription/`，由 `tools/setup_transcription.py` 安裝；`component.json` 最後寫入，路徑不得離開該目錄。 |
 | Provider | `providers.py`、`process.py`：Claude 一次性無 session 持久化；Codex app-server ephemeral thread，隔離 cwd／工具；只停止 Bridge 自有程序群組。 |
 | 成本 | `pricing.py`：讀公開牌價、15 分鐘快取、Decimal 換算；沒有送 prompt 到 OpenRouter，不需要 OpenRouter Key。 |
 | 資料 | `store.py`：SQLite／WAL、增量欄位補齊、Key hash、設定、allowlist metadata；詳見 [SCHEMA](SCHEMA.md)。 |

@@ -72,7 +72,7 @@ profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（
 | id | TEXT PRIMARY KEY | Bridge request UUID hex |
 | key_id | TEXT | 邏輯關聯 api_keys.id；拒絕授權可為 null |
 | model | TEXT | 已解析的登錄／CLI 發現之外部 model id；前置拒絕可 null |
-| provider | TEXT | claude／codex；前置拒絕可 null |
+| provider | TEXT | claude／codex／local（轉錄）；前置拒絕可 null |
 | created_ts | REAL | 建立 Unix 秒 |
 | started_ts | REAL | 開始執行，尚未執行可 null |
 | finished_ts | REAL | 結束，未結束可 null |
@@ -90,7 +90,7 @@ profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（
 | cached_tokens | INTEGER | 可取得的輸入快取讀取 tokens |
 | cache_write_tokens | INTEGER | 可取得的輸入快取寫入 tokens |
 | reasoning_tokens | INTEGER | 輸出中的 reasoning 子集，不重複計費 |
-| protocol | TEXT | chat／decisions；舊列可 null |
+| protocol | TEXT | chat／decisions／transcription；舊列可 null |
 | question_count | INTEGER | Decisions 題數；chat 為 0；舊列可 null |
 | calls_started | INTEGER | 已開始 CLI 呼叫數；不是題數成功證明，舊列可 null |
 | calls_completed | INTEGER | 已核對模型與用量的 CLI 呼叫數；舊列可 null |

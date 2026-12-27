@@ -8,7 +8,7 @@ const BODY_READ_MS = 60_000;
 const INFERENCE_CAPACITY=64, CONTROL_CAPACITY=8;
 const BATCH_LIMIT=8, BATCH_BYTES=6_100_000;
 const MAX_WORK_BYTES=2*MAX_BODY+65536;
-const RELAY_VERSION='0.9.7-relay';
+const RELAY_VERSION='0.9.8-relay';
 const encoder=new TextEncoder();
 const QUOTE=0x22, BACKSLASH=0x5c, SHORT_ESCAPES={0x08:0x62,0x09:0x74,0x0a:0x6e,0x0c:0x66,0x0d:0x72}, HEX=encoder.encode('0123456789abcdef');
 // JSON-string escaping on UTF-8 bytes, chunk by chunk, so a large body is never
@@ -25,7 +25,7 @@ const escapeChunk=src=>{
   }
   return out;
 };
-const inferencePath=(method,path)=>method==="POST"&&["/api/v1/chat/completions","/v1/chat/completions","/api/alpha/decisions","/bridge/v1/jobs","/bridge/v1/models/probe"].includes(path);
+const inferencePath=(method,path)=>method==="POST"&&["/api/v1/chat/completions","/v1/chat/completions","/api/alpha/decisions","/api/v1/audio/transcriptions","/v1/audio/transcriptions","/bridge/v1/jobs","/bridge/v1/models/probe"].includes(path);
 // D-51: cost/generation/ignored-parameter headers are the only local headers relayed to callers.
 const COST_HEADERS=["X-Bridge-Cost-Source","X-Bridge-Pricing-Model","X-Bridge-Pricing-Fetched-At","X-Generation-Id","X-Bridge-Ignored-Parameters"];
 const ENDPOINTS_PATH=/^\/api\/v1\/models\/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\/[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\/endpoints$/;
@@ -192,7 +192,7 @@ export class DeviceRelay {
         return error(404,"not_found","Unknown agent endpoint.");
       }
       if(path==="/health")return Response.json({ok:true,device_online:Date.now()-this.lastSeen<35_000,version:RELAY_VERSION,max_concurrent_requests:INFERENCE_CAPACITY,shared_provider_capacity:true,relay_protocol:'batch8-v1',max_batch_size:BATCH_LIMIT,max_batch_bytes:BATCH_BYTES,max_request_bytes:MAX_BODY,pending_bytes_budget:PENDING_BYTES},{headers:{"Cache-Control":"no-store"}});
-      const allowed=(request.method==="POST"&&["/api/v1/chat/completions","/v1/chat/completions","/api/alpha/decisions","/bridge/v1/jobs","/bridge/v1/preflight","/bridge/v1/models/refresh","/bridge/v1/models/probe"].includes(path))
+      const allowed=(request.method==="POST"&&["/api/v1/chat/completions","/v1/chat/completions","/api/alpha/decisions","/api/v1/audio/transcriptions","/v1/audio/transcriptions","/bridge/v1/jobs","/bridge/v1/preflight","/bridge/v1/models/refresh","/bridge/v1/models/probe"].includes(path))
         ||(request.method==="GET"&&(["/api/v1/models","/v1/models","/bridge/v1/model-capabilities","/api/v1/key","/api/v1/tools"].includes(path)||ENDPOINTS_PATH.test(path)
           ||(path==="/api/v1/generation"&&GENERATION_QUERY.test(new URL(request.url).search))||/^\/bridge\/v1\/jobs\/[a-f0-9]{32}$/.test(path)||/^\/bridge\/v1\/receipts\/[a-f0-9-]{36}$/i.test(path)));
       if(!allowed)return error(404,"not_found","Unknown API endpoint.");

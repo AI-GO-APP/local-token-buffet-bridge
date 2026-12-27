@@ -33,6 +33,8 @@ Mac source 同步的共通功能及平台差異以 [Mac 設定契約](MACOS-SETU
 | R-21 | 一台電腦同時僅允許一個 Bridge runtime，跨設定檔、安裝目錄、API port、OS 使用者與登入 session；同使用者／session 的相同 profile 重開只喚回管理視窗。第二套在開啟資料庫／relay 前拒絕，不重建 URL／Key。Mac source 0.9.1-mac.1 維持原規格；Windows 0.9.2 的 [issue #20 收據](qa/2026-10-23-windows-machine-runtime.md) 須分別記錄實際跨使用者、TS session、原生更新及正式驗收。 |
 | R-22 | Mac Release 交付現行 BYO source ZIP、SHA256、clean commit manifest 與 self-test；下載包可實際安裝／啟停，原裝置更新保留 URL／Key／模型／容量，README／Agent 指引能分流雙平台及首次／既有安裝。 |
 
+R-34：持有 Key 的任何系統都能把會議錄音交給裝置轉成文字並分出語者，格式與 OpenRouter 語音轉文字相同，換 base URL、Key、model 即可。每段含起訖時間與語者編號；3 小時內的錄音可用 jobs 完成；轉錄進行時 Chat／Decisions 不受阻；錄音與逐字稿不落盤；未安裝元件時明確回 503，不默默改用付費服務。見 D-63。
+
 ## 非功能需求與邊界
 
 R-23：管理台及串接訊息分別呈現本機支援、公開 Worker 路由相容性與真實推論證據。路由檢查不傳服務 Key、不推論、不部署；明確測試才呼叫 Chat／Decisions。舊 Worker 的新路徑 404 必須引導在原帳戶更新同一 Worker。證據包含端點、模型、協定、時間與成本 metadata，僅留 RAM；變更網址或程序重啟不可沿用先前證據。

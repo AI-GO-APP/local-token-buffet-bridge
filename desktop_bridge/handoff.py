@@ -1,6 +1,8 @@
 """A portable integration contract for another computer/IDE. No key readback."""
 import json
 
+from .transcription import MODEL as TRANSCRIPTION_MODEL
+
 
 def integration(store, model=None, providers=('claude','codex'), key=None, public_status=None, catalog=None):
     origin=store.get('public_url')
@@ -25,7 +27,7 @@ def integration(store, model=None, providers=('claude','codex'), key=None, publi
             'stream':False,'timeout_seconds':100,'max_retries':0,'max_concurrent_requests':capacity}
     credential=('LLM_BRIDGE_KEY='+key if key else 'LLM_BRIDGE_KEY 由擁有者另行提供；放入執行環境的 secret 設定。')
     status = public_status or {'state': 'unchecked', 'tests': []}
-    status_text = {'needs_update': '公開 Worker 缺少新路徑：請先原地更新同一 Worker；Decisions／模型探索尚不可交付。',
+    status_text = {'needs_update': '公開 Worker 缺少新路徑：請先原地更新同一 Worker；Decisions／模型探索／轉錄可能尚不可交付。',
                    'routes_reachable': '公開新路徑已可達認證閘門；仍需使用你的 Key 完成真實推論驗收。',
                    'unreachable': '公開路由檢查未完成：請檢查網路、Worker 與裝置連線。'}.get(status.get('state'),
                    '公開 Worker 尚未檢查或證據已過期；以下是本機支援的路徑，不能當成外網已驗證。')
@@ -64,6 +66,7 @@ Content-Type: application/json
 若專案原本呼叫 Jev，改接上面的完整 Decisions URL；只換 URL、Bridge Key、model，保留 state、questions、criteria 與 provider.data_collection，其餘原有 Jev body 不要改成 messages。讀取 answers，不是 choices。最小 Decisions request: {json.dumps(decision_payload,ensure_ascii=False)}
 Decisions 支援 noul、choice、score；noul 為機率，score 從 0 編號。這是以一般 LLM 模擬的答案，機率不等同 Jev 校準值；既有判斷門檻需重測。可建議選擇該 Key 可見且驗證可用的 Luna 或 Haiku，明確指定模型後不自動替換。每題獨立推論，多題 input_tokens、output_tokens 與 usage.cost 都是實際呼叫加總，包含重讀 state 的成本。不要套用 Jev 或未執行的小模型牌價。詳見 docs/JEV-COMPATIBILITY.md。
 Decisions 失敗可能已有消耗；以唯一 UUID 的 X-AIEA-Request-Id 查 /bridge/v1/receipts/<UUID>，核對 billing_status.complete 與已知累計成本。complete=false 不是免費；不要對 408 或斷線自動重送。
+會議錄音轉錄與語者分離 POST: {base}/audio/transcriptions，OpenRouter 相同格式：{{"model":"{TRANSCRIPTION_MODEL}","language":"zh","response_format":"verbose_json","input_audio":{{"data":"<base64>","format":"mp3"}}}}，讀 segments[].speaker／start／end／text；speaker 只在同一次請求內有意義。先 GET model-capabilities 看 transcription.available。錄音超過 10 分鐘請把相同 body 送 {origin}/bridge/v1/jobs，再每 5 秒 GET {origin}/bridge/v1/jobs/{{id}} 讀 result；結果只在記憶體保留 10 分鐘。單次 body 上限 32 MiB，錄音最長 3 小時，建議先轉成 24 kbps 單聲道 mp3。
 AI EA Cloud 整合另見 docs/AI-EA-CLOUD-BEST-PRACTICE.md；該 Cloud 直接以 usage.cost 作會員消耗，不需另一成本欄。
 一般 POST 約 90 秒上限；客戶端 timeout 設 100 秒，自動重試設 0，408/斷線不自動重送以免重複推論。401 檢查 Key（新建同步可能約 20 秒）；403 檢查來源 scope；429 檢查頻率/訂閱；503 檢查裝置在線、CLI 訂閱登入與牌價來源。
 雲端/Web IDE 應從服務端呼叫並將 Key 存入 server secret；不要放進瀏覽器 bundle 或公開 repo。此服務未提供瀏覽器跨域 CORS，不能直接由跨來源網頁前端呼叫。

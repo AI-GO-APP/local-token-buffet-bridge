@@ -15,7 +15,8 @@ from .connection_test import NoRedirect
 ROUTES = {'decisions': ('POST', '/api/alpha/decisions'),
           'capabilities': ('GET', '/bridge/v1/model-capabilities'),
           'refresh': ('POST', '/bridge/v1/models/refresh'),
-          'probe': ('POST', '/bridge/v1/models/probe')}
+          'probe': ('POST', '/bridge/v1/models/probe'),
+          'transcription': ('POST', '/api/v1/audio/transcriptions')}
 
 
 def inspect(origin):

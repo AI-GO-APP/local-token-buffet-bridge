@@ -25,6 +25,12 @@
 
 新路徑需 Worker、Relay、Bridge 都更新；僅本機測試不等於外部端點驗收。
 
+## 錄音轉錄與語者分離
+
+原本呼叫 OpenRouter `/audio/transcriptions` 的程式，換 base URL、Key 與 `model: local/whisper-large-v3-diarized` 即可；讀 `segments[].speaker`／`start`／`end`／`text`。先 GET origin + /bridge/v1/model-capabilities 確認 `transcription.available`。
+
+超過 10 分鐘的錄音把相同 body 送 origin + /bridge/v1/jobs，每 5 秒查一次 `/bridge/v1/jobs/{id}`，`status` 為 completed 時讀 `result`；要能承受裝置重啟（查不到或 interrupted 時重送）。`speaker` 每次請求重新編號，切段送出時不同段的 0 號不是同一人；能一次送完就不要切。欄位與上限見 [API](API.md)。
+
 ## 適用範圍
 
 | 消費端 | 接入方式／阻力 |
