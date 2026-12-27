@@ -3,6 +3,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import threading
 import time
@@ -194,3 +195,20 @@ def test_words_follow_the_speaker_who_talks_most_and_jitter_is_not_a_turn():
 def test_routes_are_recognised_by_the_agent_relay():
     for path in transcription.PATHS:
         assert allowed_path('POST', path) and is_inference_request('POST', path)
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows process settings')
+def test_worker_gives_way_without_being_throttled():
+    script = ('import ctypes; from desktop_bridge.transcription_worker import yield_to_owner; ok = yield_to_owner(); '
+              'k = ctypes.WinDLL("kernel32"); k.GetCurrentProcess.restype = ctypes.c_void_p; '
+              'k.GetPriorityClass.argtypes = [ctypes.c_void_p]; print(ok, k.GetPriorityClass(k.GetCurrentProcess()))')
+    done = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True, timeout=30,
+                          cwd=Path(__file__).resolve().parents[2])
+    assert done.stdout.split() == ['True', str(0x4000)], done.stderr
+
+
+@pytest.mark.parametrize('text,expected', [
+    ('好的,還缺幾臺?', '好的，還缺幾臺？'), ('用 AI,然後再看', '用 AI，然後再看'), ('結束了.', '結束了。'),
+    ('共 3.5 萬,約 1,200 台', '共 3.5 萬，約 1,200 台'), ('Hello, world. 10:30', 'Hello, world. 10:30')])
+def test_chinese_punctuation_is_full_width(text, expected):
+    assert worker.full_width(text) == expected

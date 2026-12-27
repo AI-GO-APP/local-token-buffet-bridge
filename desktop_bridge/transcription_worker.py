@@ -9,6 +9,7 @@ import ctypes
 import io
 import json
 import os
+import re
 import sys
 import threading
 
@@ -227,7 +228,8 @@ def run(header, data):
                      'text': ''.join(w['word'] for w in s['words']), 'words': s['words']} for s in segments]
     if language == 'zh':
         from opencc import OpenCC
-        convert = OpenCC('s2twp').convert
+        taiwan = OpenCC('s2twp').convert
+        def convert(text): return full_width(taiwan(text))
         for segment in segments:
             segment['text'] = convert(segment['text'])
             for word in segment['words']: word['word'] = convert(word['word'])
@@ -237,12 +239,34 @@ def run(header, data):
     return {'duration': round(len(audio) / RATE, 2), 'language': language, 'segments': [s for s in segments if s['text']]}
 
 
+def full_width(text):
+    """Whisper writes Chinese with ASCII punctuation; keep it only between Latin text and numbers."""
+    marks = dict(zip(',?!:;.', '，？！：；。'))
+    return re.sub(r'(?<=[\u4e00-\u9fff])[,?!:;.]|[,?!:;](?=[\u4e00-\u9fff])', lambda m: marks[m[0]], text)
+
+
+def yield_to_owner():
+    """Below-normal priority, but no power throttling.
+
+    Windows slows down children of a windowless app; that made one recording take
+    96 s instead of 43 s, while the owner only needs us to give way when busy.
+    """
+    class Throttling(ctypes.Structure):
+        _fields_ = [('Version', ctypes.c_uint32), ('ControlMask', ctypes.c_uint32), ('StateMask', ctypes.c_uint32)]
+    kernel = ctypes.WinDLL('kernel32')
+    kernel.GetCurrentProcess.restype = ctypes.c_void_p
+    kernel.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    kernel.SetProcessInformation.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
+    process, state = kernel.GetCurrentProcess(), Throttling(1, 1, 0)  # execution speed: controlled, off
+    lowered = kernel.SetPriorityClass(process, 0x4000)
+    return bool(lowered and kernel.SetProcessInformation(process, 4, ctypes.byref(state), ctypes.sizeof(state)))
+
+
 def main():
     # Libraries may print; keep the real stdout for the single JSON answer.
     answer = os.fdopen(os.dup(1), 'wb'); os.dup2(2, 1)
     os.environ.update(HF_HUB_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1')
-    if os.name == 'nt':  # Meetings may be transcribed while the owner is working.
-        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
+    if os.name == 'nt': yield_to_owner()
     try:
         header = json.loads(sys.stdin.buffer.readline(65536))
         result = run(header, sys.stdin.buffer.read())
