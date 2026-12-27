@@ -99,7 +99,7 @@ def main():
     from desktop_bridge import macos_console
     from desktop_bridge import windows_onboarding as shared_onboarding
     # These patches are confined to this isolated synthetic process.
-    providers.status = lambda *_: {'ready': True}
+    providers.status = lambda *_, **__: {'ready': True}
     secret.load = lambda *_args, **_kwargs: ''
     shared_onboarding.cloud_accounts = lambda *_: []
     results = {'screens': [], 'success': False}
@@ -111,7 +111,7 @@ def main():
         store.set('public_url', 'https://synthetic-owner.example')
         manager.public_endpoint.origin = store.get('public_url')
         manager.public_endpoint.result = {'checked_at': time.time(), 'worker_version': '0.3.4-relay', 'online': True,
-            'routes': {n: {'state': 'unsupported', 'http_status': 404} for n in ('decisions', 'capabilities', 'refresh', 'probe')}}
+            'routes': {n: {'state': 'unsupported', 'http_status': 404} for n in ('decisions', 'capabilities', 'refresh', 'probe', 'transcription')}}
         manager.start()
         store.insert_request({'id': 'synthetic-render', 'model': store.get('models')[1]['id'], 'provider': 'codex',
             'status': 'completed', 'http_status': 200, 'created_ts': time.time(), 'finished_ts': time.time(),
@@ -129,7 +129,7 @@ def main():
                 window.run_js('navigate("integration"); document.querySelector("#example-operation").value="decisions"; renderExample()')
                 results['old_worker_warning'] = window.run_js('document.querySelector("#public-summary").textContent.includes("待更新") && document.querySelector("#copy-example").disabled')
                 manager.public_endpoint.result = {'checked_at': time.time(), 'worker_version': '0.9.0-relay', 'online': True,
-                    'routes': {n: {'state': 'reachable', 'http_status': 401} for n in ('decisions', 'capabilities', 'refresh', 'probe')}}
+                    'routes': {n: {'state': 'reachable', 'http_status': 401} for n in ('decisions', 'capabilities', 'refresh', 'probe', 'transcription')}}
                 window.run_js('refresh()')
                 wait_js(window, 'state.public_endpoint.state === "routes_reachable"')
                 results['route_is_not_inference'] = window.run_js('document.querySelector("#public-summary").textContent.includes("推論結果請另行驗證") && !document.querySelector("#copy-example").disabled && document.querySelector("#test-protocol").options.length === 2')
