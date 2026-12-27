@@ -171,6 +171,8 @@ def wait_for_exit(directory, timeout=20):
         if ctypes.get_last_error()==87:return  # Already exited.
         raise OSError('Cannot verify viewer exit.')
     try:
+        # An exited process keeps its PID while anyone holds a handle, and has no image name to read.
+        if kernel.WaitForSingleObject(process,0)==0:return
         image=ctypes.create_unicode_buffer(32768);size=wintypes.DWORD(len(image))
         if not kernel.QueryFullProcessImageNameW(process,0,image,ctypes.byref(size)):
             raise OSError('Cannot verify viewer identity.')
