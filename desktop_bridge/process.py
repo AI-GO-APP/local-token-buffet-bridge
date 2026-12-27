@@ -54,7 +54,9 @@ class Child:
         elif self.proc.poll() is None:
             if os.name!="nt":
                 try: os.killpg(self.proc.pid,signal.SIGTERM)
-                except ProcessLookupError: pass
+                # macOS answers EPERM, not ESRCH, when the group just exited but is not reaped yet.
+                # A child that is really still running is killed below after the bounded wait.
+                except (ProcessLookupError,PermissionError): pass
             else: self.proc.terminate()
         try: self.proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
