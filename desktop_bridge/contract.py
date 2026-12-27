@@ -358,6 +358,34 @@ def heal_json(text):
     return None
 
 
+def drop_undeclared(value, schema):
+    """Remove only the object keys the caller's schema itself forbids (additionalProperties: false).
+
+    Those keys can never validate, so nothing usable is lost. Missing, mistyped or out-of-enum
+    values are left for the normal validation to refuse. Returns a new value; the input is unchanged.
+    """
+    if not isinstance(schema, dict):
+        return value
+    for branch in schema.get("allOf") or []:
+        value = drop_undeclared(value, branch)
+    kind = "object" if isinstance(value, dict) else "array" if isinstance(value, list) else None
+    if kind is None:
+        return value
+    for word in ("anyOf", "oneOf"):
+        # Follow a union only when a single branch can hold this value, such as "object or null".
+        branches = [b for b in schema.get(word) or [] if b is not False and (not isinstance(b, dict)
+                    or "type" not in b or b["type"] == kind or kind in b["type"] and isinstance(b["type"], list))]
+        if len(branches) == 1:
+            value = drop_undeclared(value, branches[0])
+    if kind == "array":
+        fixed = schema.get("prefixItems") or []
+        return [drop_undeclared(v, fixed[i] if i < len(fixed) else schema.get("items")) for i, v in enumerate(value)]
+    declared, extra = schema.get("properties") or {}, schema.get("additionalProperties")
+    # patternProperties would mean running caller regexes here, outside the guarded validator.
+    closed = extra is False and not schema.get("patternProperties")
+    return {k: drop_undeclared(v, declared.get(k, extra)) for k, v in value.items() if k in declared or not closed}
+
+
 def validate(body, settings, caller):
     if not isinstance(body, dict):
         raise BridgeError(400, "invalid_request", "Request 必須是 JSON object。")

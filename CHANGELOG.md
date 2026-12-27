@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.23：以 core 0.9.36 重新打包 Windows internal 安裝器，帶入結構化輸出多餘欄位修正（D-64）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.22：以 core 0.9.35 重新打包 Windows internal 安裝器，帶入更新中止修正。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.21：以 core 0.9.34 重新打包 Windows internal 安裝器，帶入轉錄速度修正。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.20：以 core 0.9.33 重新打包 Windows internal 安裝器，帶入錄音轉錄與語者分離端點（D-63）。安裝器更新不部署 Worker，沿用原 URL／device／Key；轉錄元件另外安裝。
@@ -22,6 +23,11 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.36] - 2026-12-27
+
+- `json_schema` 輸出多了 schema 不允許的欄位時，先移除那些欄位再驗證，不再整筆回 502（D-64）。缺欄位、型別或代碼錯誤仍回 502；呼叫端不用修改。
+- macOS：CLI 程序剛好在收尾時自行結束，不再把原本的錯誤蓋成 500 `server`。
 
 ## [0.9.35] - 2026-12-27
 

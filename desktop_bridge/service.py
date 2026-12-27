@@ -19,7 +19,7 @@ from .schema_guard import validate_instances
 from .execution_budget import Budget, scope, timed
 
 from . import __version__, providers, transcription
-from .contract import validate, for_model, heal_json, provider_allows, PROVIDER_NAMES, PROVIDER_SLUGS
+from .contract import validate, for_model, drop_undeclared, heal_json, provider_allows, PROVIDER_NAMES, PROVIDER_SLUGS
 from .errors import BridgeError
 from .limits import MAX_REQUEST_BYTES
 from .pricing import Catalog, combine_usage
@@ -537,6 +537,12 @@ class Runtime:
                             if value is None:raise
                             text=json.dumps(value,ensure_ascii=False,separators=(",",":"))
                         if not isinstance(value,dict): raise ValueError()
+                        if spec.schema:
+                            # D-64: a surplus key the schema forbids is dropped; everything else still has to validate.
+                            kept=drop_undeclared(value,spec.schema)
+                            if kept!=value:
+                                value=kept
+                                text=json.dumps(value,ensure_ascii=False,separators=(",",":"))
                         if spec.schema and not validate_instances([[spec.schema,value]],task.cancel):raise ValueError()
                 except ValueError:
                     raise BridgeError(502,"invalid_structured_output","模型輸出未符合 JSON 格式或指定 schema。") from None

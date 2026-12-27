@@ -1,5 +1,7 @@
 # 產品決策紀錄
 
+**D-64 採用 2026-12-27：結構化輸出先移除 schema 不允許的欄位再驗證。** 一般 Chat 的 schema 只寫在提示裡交給 Claude CLI，沒有原生強制，模型偶爾多回一個約定外的欄位（多半是空值），原本整筆 502。2026-12-27 一個呼叫端約一成請求因 `invalid_structured_output` 失敗；以合成憑證重現的 7 筆中 6 筆只是多一個欄位，1 筆是 JSON 語法錯誤。現在輸出解析後，移除 `additionalProperties:false` 的物件裡沒宣告的欄位（含巢狀物件、陣列與單一可用的 `anyOf`／`oneOf` 分支），再做原本的完整驗證。這些欄位依呼叫端自己的 schema 本來就不可能通過；不補值、不改值，缺欄位、型別或 enum 錯誤仍回 502。適用所有 `json_schema` 請求，不需 `response-healing`；工具提案只清外層，`arguments` 原樣以函式 schema 驗證；Decisions 不變。schema 沒禁止額外欄位、用 `patternProperties`、或有兩個以上可用分支時不動。未採用把呼叫端 schema 放進 CLI `--json-schema`：呼叫端內容不得進程序參數。只改裝置端，Worker 不必重新部署。
+
 **D-63 採用 2026-12-27：新增錄音轉錄與語者分離，用這台電腦的顯示卡執行，格式照 OpenRouter。** Claude Code／Codex 訂閱都不收聲音，會議錄音過去只能另外付費轉錄。新增 `POST /api/v1/audio/transcriptions`（與 `/v1/…`），請求與回應欄位照 OpenRouter 的 STT，任何系統換 base URL、Key、model 就能用；長錄音把同一份 body 送 `/bridge/v1/jobs`。三個取捨：
 （1）**引擎是選配元件，不進安裝包。** 模型與執行環境約 4 GB，且只有有 NVIDIA 顯示卡的電腦才實用，因此由 `tools/setup_transcription.py` 裝進 profile 的 `transcription/`，套件與模型全部鎖 SHA-256；沒裝時端點回 503 `transcription_unavailable`，不改用其他付費服務。Bridge 負責 Key、限流、排隊與期限，每次轉錄啟動一個用完即丟的子程序，錄音走 stdin、結果走 stdout，不寫檔。
 （2）**文字用 Whisper large-v3 逐段解碼，語者用 NVIDIA Nemotron 3 Diarization。** 以三場真實中文會議（2 人、3 人、5 人，共約 195 分鐘）對照既有付費轉錄的語者標記：Nemotron 每段一致 96.4–99.8%；pyannote segmentation＋CAM++ 在人少時 96–97%，人多時較差。Whisper 批次解碼快一倍但會漏字，所以不用。語者邏輯以 NumPy 移植自 sherpa-onnx，因為其 PyPI 版尚未包含這個模型。
