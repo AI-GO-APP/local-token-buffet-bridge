@@ -2,11 +2,13 @@
 
 **D-64 採用 2026-12-27：結構化輸出先移除 schema 不允許的欄位再驗證。** 一般 Chat 的 schema 只寫在提示裡交給 Claude CLI，沒有原生強制，模型偶爾多回一個約定外的欄位（多半是空值），原本整筆 502。2026-12-27 一個呼叫端約一成請求因 `invalid_structured_output` 失敗；以合成憑證重現的 7 筆中 6 筆只是多一個欄位，1 筆是 JSON 語法錯誤。現在輸出解析後，移除 `additionalProperties:false` 的物件裡沒宣告的欄位（含巢狀物件、陣列與單一可用的 `anyOf`／`oneOf` 分支），再做原本的完整驗證。這些欄位依呼叫端自己的 schema 本來就不可能通過；不補值、不改值，缺欄位、型別或 enum 錯誤仍回 502。適用所有 `json_schema` 請求，不需 `response-healing`；工具提案只清外層，`arguments` 原樣以函式 schema 驗證；Decisions 不變。schema 沒禁止額外欄位、用 `patternProperties`、或有兩個以上可用分支時不動。未採用把呼叫端 schema 放進 CLI `--json-schema`：呼叫端內容不得進程序參數。只改裝置端，Worker 不必重新部署。
 
-**D-63 採用 2026-12-27：新增錄音轉錄與語者分離，用這台電腦的顯示卡執行，格式照 OpenRouter。** Claude Code／Codex 訂閱都不收聲音，會議錄音過去只能另外付費轉錄。新增 `POST /api/v1/audio/transcriptions`（與 `/v1/…`），請求與回應欄位照 OpenRouter 的 STT，任何系統換 base URL、Key、model 就能用；長錄音把同一份 body 送 `/bridge/v1/jobs`。三個取捨：
+**D-63 採用 2026-12-27：新增錄音轉錄與語者分離，用這台電腦的顯示卡執行，格式照 OpenRouter。** 當時判斷 Claude Code／Codex 訂閱都不收聲音（Codex 部分已於 2026-12-28 更正，見本條末段），會議錄音過去只能另外付費轉錄。新增 `POST /api/v1/audio/transcriptions`（與 `/v1/…`），請求與回應欄位照 OpenRouter 的 STT，任何系統換 base URL、Key、model 就能用；長錄音把同一份 body 送 `/bridge/v1/jobs`。三個取捨：
 （1）**引擎是選配元件，不進安裝包。** 模型與執行環境約 4 GB，且只有有 NVIDIA 顯示卡的電腦才實用，因此由 `tools/setup_transcription.py` 裝進 profile 的 `transcription/`，套件與模型全部鎖 SHA-256；沒裝時端點回 503 `transcription_unavailable`，不改用其他付費服務。Bridge 負責 Key、限流、排隊與期限，每次轉錄啟動一個用完即丟的子程序，錄音走 stdin、結果走 stdout，不寫檔。
 （2）**文字用 Whisper large-v3 逐段解碼，語者用 NVIDIA Nemotron 3 Diarization。** 以三場真實中文會議（2 人、3 人、5 人，共約 195 分鐘）對照既有付費轉錄的語者標記：Nemotron 每段一致 96.4–99.8%；pyannote segmentation＋CAM++ 在人少時 96–97%，人多時較差。Whisper 批次解碼快一倍但會漏字，所以不用。語者邏輯以 NumPy 移植自 sherpa-onnx，因為其 PyPI 版尚未包含這個模型。
 （3）**顯示卡一次只跑一段錄音。** 其餘在佇列等待，最多 8 筆，等待時不佔推論名額，Chat／Decisions 照常進行。一段錄音的期限是 1 小時，不受 `timeout_s` 限制；同步端點受 90 秒往返限制，所以只收 10 分鐘以內的錄音。
 `usage.cost` 固定為 0：本機運算沒有對應牌價，也不消耗訂閱。不出現在 `/api/v1/models`，避免呼叫端誤選為文字模型；是否可用看 `/bridge/v1/model-capabilities` 的 `transcription`。公開網址要用同步端點需要 Worker 0.9.8-relay；jobs 路徑舊 Worker 即可使用。重訪時機：官方套件收錄 Nemotron、或 CLI 訂閱開始接受聲音輸入。
+
+2026-12-28 更正：Codex 0.177.0 起可用的 GPT-6.3 Astra 已宣告接受聲音輸入，上述前提對 Codex 不再成立；ChatGPT 訂閱登入能否實際使用尚未實測，Bridge 也尚未支援。逐字稿與語者分離仍維持本機執行：OpenAI 也建議完整逐字稿改用轉錄功能，而音檔理解每段限 20 分鐘。以聲音提問的做法、授權限制與測試見 [聲音輸入規劃](AUDIO-INPUT-PLAN.md)。
 
 **D-62 採用 2026-12-26：公開網址送出的 jobs 不受轉送往返期限限制。** Worker 對每個請求都設最長 90 秒的往返期限，裝置端轉送時一律以 `X-Bridge-Deadline` 帶給本機服務，`POST /bridge/v1/jobs` 也套用，因此經公開 HTTPS 送出的 job 約 90 秒就以 408 中止，`timeout_s`（預設 600 秒）只對 loopback 有效；2026-12-24 四次約 88 秒的 Opus 失敗與此相符。現在裝置端轉送 jobs 的送出請求時不帶這個期限，執行上限只看 `timeout_s`。送出與查詢本身仍是短請求，照舊受 90 秒往返限制；同步 API 不變。只改裝置端，Worker 不必重新部署。
 

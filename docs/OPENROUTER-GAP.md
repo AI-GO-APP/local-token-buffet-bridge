@@ -141,7 +141,8 @@ OpenRouter 的實際行為是：模型或供應商不支援的參數**預設被�
 | 圖片：assistant／tool 訊息內 | 支援 | 只有 user 訊息可帶圖 | 模擬 | 沿用工具模式的「[image N]」標記做法 |
 | 圖片 `detail` | 支援 | Claude 只收 `auto` | 例外（Claude） | Claude 無對應；依 2.4 忽略 |
 | PDF（`file` part） | 支援 | 拒絕 | 見 2.2 `file-parser` | |
-| 音訊輸入（chat 的 `input_audio`）、影片輸入（`video_url`） | 支援 | 拒絕 | 例外 | CLI 無對應輸入型別 |
+| 音訊輸入（chat 的 `input_audio`） | 支援 | 拒絕 | 原生（僅 Codex 的 GPT-6.3 Astra，待 spike） | Claude CLI 無對應輸入型別。做法、授權限制與測試見 [聲音輸入規劃](AUDIO-INPUT-PLAN.md) |
+| 影片輸入（`video_url`） | 支援 | 拒絕 | 例外 | CLI 無對應輸入型別 |
 | 語音轉文字（`/audio/transcriptions`）、語者分離 | 支援 | 支援（D-63） | Bridge | 本機選配元件；不收 `url`、multipart，單一模型 |
 | 輸出：圖片 | 支援 | 無 | 原生（僅 Codex，待 spike） | 見 §1 |
 | 輸出：音訊 | 支援 | 無 | 例外 | |
