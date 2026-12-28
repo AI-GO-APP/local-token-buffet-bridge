@@ -42,7 +42,7 @@ OpenAI 的 app-server 文件說明，這種登入方式從未允許用於商業�
 | owner 自己在本機使用、驗證 | 本規劃（Codex 訂閱） |
 | 客戶系統（厚誠、保爾范德等） | 直接用 OpenAI API 或 OpenRouter 的付費 Key，不經 Bridge |
 
-本規劃的請求格式與 OpenRouter 的 Chat Completions 相同，呼叫端換 base URL、Key 就能在兩者之間切換。在 Bridge 內加「OpenAI API Key」來源屬於新的產品決策，不在本規劃內。
+本規劃的請求格式與 OpenRouter 的 Chat Completions 相同，呼叫端換 base URL、Key 就能在兩者之間切換。在 Bridge 內加「OpenAI API key」來源屬於新的產品決策，不在本規劃內。
 
 ## API 契約
 
