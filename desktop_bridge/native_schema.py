@@ -8,6 +8,9 @@ import re
 
 # D-68: json_object names no fields, so only "one JSON object" is enforced.
 ANY_OBJECT={'type':'object'}
+# D-69: without named fields, Haiku returns {} or wraps the answer in an invented key, and nothing
+# can detect that. Only models measured to return the caller's own fields may use such a schema.
+OPEN_OBJECT_MODELS={'anthropic/claude-opus-5.5','anthropic/claude-sonnet-5.5'}
 # Each top-level field is a separate tool parameter; wide objects take about twice as long.
 MAX_TOP_LEVEL=20
 KEY=re.compile(r'[A-Za-z0-9_.-]{1,64}')
@@ -17,8 +20,9 @@ CHECKS={'type','enum','const','format','minimum','maximum','exclusiveMinimum','e
 REJECTED=re.compile(r'API Error: 400\b.*input_schema',re.S)
 
 
-def supported(schema):
+def supported(schema,model):
     if not isinstance(schema,dict) or schema.get('type')!='object' or {'anyOf','oneOf','allOf'}&schema.keys():return False
+    if not schema.get('properties') and model not in OPEN_OBJECT_MODELS:return False
     if len(schema.get('properties') or {})>MAX_TOP_LEVEL:return False
     stack=[schema]
     while stack:

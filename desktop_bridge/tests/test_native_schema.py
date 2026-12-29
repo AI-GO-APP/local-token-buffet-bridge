@@ -1,4 +1,4 @@
-"""D-67/D-68: Claude's structured output, with the schema sent through stdin only."""
+"""D-67/D-68/D-69: Claude's structured output, with the schema sent through stdin only."""
 import json
 import threading
 from types import SimpleNamespace
@@ -11,6 +11,7 @@ from desktop_bridge.tests.isolation_helpers import isolated
 from desktop_bridge.tool_contract import proposal_request
 
 S = {"type": "string"}
+OPUS, HAIKU = "anthropic/claude-opus-5.5", "anthropic/claude-haiku-5.5"
 
 
 def obj(properties, **more):
@@ -27,7 +28,7 @@ def result(**more):
     return {"type": "result", "result": "", "usage": USAGE, "modelUsage": {"test": {}}, **more}
 
 
-def run(monkeypatch, tmp_path, schema, *replies, parts=None, fmt="json_schema"):
+def run(monkeypatch, tmp_path, schema, *replies, parts=None, fmt="json_schema", model=OPUS):
     calls, replies = [], list(replies)
 
     class Child:
@@ -45,7 +46,7 @@ def run(monkeypatch, tmp_path, schema, *replies, parts=None, fmt="json_schema"):
     monkeypatch.setattr(providers, "status", lambda *_, **__: {"ready": True})
     monkeypatch.setattr(providers, "executable", lambda *_: "synthetic-cli")
     monkeypatch.setattr(providers, "Child", Child)
-    spec = isolated(Inference({"provider": "claude", "native": "test", "id": "alias"},
+    spec = isolated(Inference({"provider": "claude", "native": "test", "id": model},
                               [{"role": "user", "parts": parts or [{"type": "text", "text": "private-text"}]}],
                               "private-system", None, fmt, schema))
     return calls, lambda: providers.call_claude(spec, {"timeout_s": 2}, threading.Event(), tmp_path)
@@ -96,6 +97,15 @@ def test_json_object_uses_an_open_object(monkeypatch, tmp_path):
     assert json.loads(calls[0][1].splitlines()[0])["request"]["jsonSchema"] == {"type": "object"}
 
 
+@pytest.mark.parametrize("model", [HAIKU, "anthropic/claude-haiku-4.5", "anthropic/claude-unmeasured-9"])
+@pytest.mark.parametrize("schema,fmt", [(None, "json_object"), ({"type": "object"}, "json_schema"),
+                                        ({"type": "object", "additionalProperties": S}, "json_schema")])
+def test_unnamed_fields_need_a_measured_model(monkeypatch, tmp_path, model, schema, fmt):
+    calls, infer = run(monkeypatch, tmp_path, schema, result(result='{"a":"x"}'), fmt=fmt, model=model)
+    assert infer()[0] == '{"a":"x"}' and "initialize" not in calls[0][1]
+    assert native_schema.supported(SCHEMA, model)
+
+
 def test_plain_text_never_uses_it(monkeypatch, tmp_path):
     calls, infer = run(monkeypatch, tmp_path, None, result(result="hello"), fmt="text")
     assert infer()[0] == "hello" and "initialize" not in calls[0][1]
@@ -116,7 +126,7 @@ def test_only_a_single_valid_object_is_extracted(text, value):
 def test_tool_envelope_is_supported():
     body = proposal_request({"messages": [{"role": "user", "content": "x"}],
                              "tools": [{"type": "function", "function": {"name": "f"}}]})
-    assert native_schema.supported(body["response_format"]["json_schema"]["schema"])
+    assert native_schema.supported(body["response_format"]["json_schema"]["schema"], HAIKU)
 
 
 @pytest.mark.parametrize("schema,expected", [
@@ -132,7 +142,7 @@ def test_tool_envelope_is_supported():
     ({"type": "object", "patternProperties": {"^x": S}}, False),
 ])
 def test_only_known_good_shapes_use_it(monkeypatch, tmp_path, schema, expected):
-    assert native_schema.supported(schema) is expected
+    assert native_schema.supported(schema, OPUS) is expected
     calls, infer = run(monkeypatch, tmp_path, schema, result(result="{}"))
     infer()
     assert ("initialize" in calls[0][1]) is expected

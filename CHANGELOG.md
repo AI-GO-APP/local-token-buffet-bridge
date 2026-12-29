@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.27：以 core 0.9.40 重新打包 Windows internal 安裝器，帶入 Haiku `json_object` 修正（D-69）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.26：以 core 0.9.39 重新打包 Windows internal 安裝器，帶入 `json_object` 修正（D-68）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.25：以 core 0.9.38 重新打包 Windows internal 安裝器，帶入 Claude 原生結構化輸出（D-67）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.24：以 core 0.9.37 重新打包 Windows internal 安裝器，帶入內容拒絕的明確回報與備援（D-65、D-66）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
@@ -26,6 +27,11 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.40] - 2026-12-29
+
+- 修正 0.9.39 的問題：Haiku 4.5／5.5 的 `json_object` 可能回傳空的 `{}`，或把答案多包一層自創欄位，狀態仍是 200（D-69）。使用 0.9.39 的安裝請更新。
+- 沒有列出頂層欄位的請求（`json_object` 與沒有 `properties` 的 `json_schema`），只有 Opus 5.5 與 Sonnet 5.5 使用原生結構化輸出；其他 Claude 模型改以提示要求，`json_object` 仍會取出唯一的完整 object。
 
 ## [0.9.39] - 2026-12-29
 
