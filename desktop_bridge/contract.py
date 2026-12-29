@@ -340,17 +340,21 @@ def for_model(spec, model):
     return adapted
 
 
-def heal_json(text):
-    """response-healing plugin: repair common JSON syntax slips once. Never invents content."""
+def heal_json(text, repair=True):
+    """Take the one JSON object out of surrounding text. Never invents content.
+
+    repair=True (response-healing plugin) also fixes common JSON syntax slips once.
+    """
     candidate = text.strip()
     fenced = re.fullmatch(r"```(?:json)?\s*\n?(.*?)\n?```", candidate, re.S)
     if fenced:
         candidate = fenced[1].strip()
     start, end = candidate.find("{"), candidate.rfind("}")
-    if start < 0 or end <= start:
+    # An object inside an array is part of another answer, not the answer.
+    if start < 0 or end <= start or candidate[:start].rstrip().endswith("["):
         return None
     candidate = candidate[start:end + 1]
-    for attempt in (candidate, re.sub(r",\s*([}\]])", r"\1", candidate)):
+    for attempt in (candidate, re.sub(r",\s*([}\]])", r"\1", candidate))[:2 if repair else 1]:
         try:
             value = json.loads(attempt)
         except ValueError:
