@@ -52,8 +52,9 @@ def test_relay_never_forwards_credentials_to_redirect_target(tmp_path):
         for server in (source,target):server.shutdown();server.server_close()
 
 
-def test_claude_dynamic_content_is_only_in_stdin(monkeypatch,tmp_path):
-    system='synthetic-system-canary';schema={'type':'object','description':'synthetic-schema-canary'}
+@pytest.mark.parametrize('extra,turns',[({},'3'),({'patternProperties':{'^x':{}}},'1')])  # native (D-67), prompt-only
+def test_claude_dynamic_content_is_only_in_stdin(monkeypatch,tmp_path,extra,turns):
+    system='synthetic-system-canary';schema={'type':'object','description':'synthetic-schema-canary',**extra}
     captured={}
     class Child:
         proc=SimpleNamespace(returncode=0)
@@ -71,8 +72,8 @@ def test_claude_dynamic_content_is_only_in_stdin(monkeypatch,tmp_path):
     assert all(marker not in ' '.join(captured['command']) for marker in (system,schema['description'],'synthetic-user-canary'))
     assert '--no-session-persistence' in captured['command'] and '--restricted' in captured['command']
     assert '--json-schema' not in captured['command']
-    assert captured['command'][captured['command'].index('--max-turns')+1]=='1'
-    assert 'StructuredOutput' not in captured['command'][captured['command'].index('--system-prompt')+1]
+    assert captured['command'][captured['command'].index('--max-turns')+1]==turns
+    assert ('StructuredOutput' in captured['command'][captured['command'].index('--system-prompt')+1])==(turns=='3')
     assert captured['command'][captured['command'].index('--tools')+1]==''
 
 

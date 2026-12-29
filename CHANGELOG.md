@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.25：以 core 0.9.38 重新打包 Windows internal 安裝器，帶入 Claude 原生結構化輸出（D-67）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.24：以 core 0.9.37 重新打包 Windows internal 安裝器，帶入內容拒絕的明確回報與備援（D-65、D-66）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.23：以 core 0.9.36 重新打包 Windows internal 安裝器，帶入結構化輸出多餘欄位修正（D-64）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.22：以 core 0.9.35 重新打包 Windows internal 安裝器，帶入更新中止修正。安裝器更新不部署 Worker，沿用原 URL／device／Key。
@@ -24,6 +25,11 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.38] - 2026-12-29
+
+- 工具提案與大部分 `json_schema` 請求改用 Claude CLI 的原生結構化輸出，大幅減少 502 `invalid_structured_output`（D-67）。過去只在提示裡要求 JSON，模型有時改回純文字，或把含引號、反斜線的內容跳脫錯誤。
+- 呼叫端不用修改。這類請求每次約多 700 個輸入 token；`json_object`，以及原生格式不支援或頂層超過 20 個欄位的 schema，維持原做法。
 
 ## [0.9.37] - 2026-12-29
 
