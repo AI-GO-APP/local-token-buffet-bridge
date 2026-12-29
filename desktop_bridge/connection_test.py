@@ -25,7 +25,8 @@ def probe(endpoint, model, key, protocol='chat'):
     decisions = protocol == 'decisions'
     path = endpoint.removesuffix('/api/v1').removesuffix('/v1') + '/api/alpha/decisions' if decisions else endpoint + '/chat/completions'
     body = ({'model': model, 'state': 'A synthetic object is blue.', 'questions': {'blue': {'type': 'noul', 'instructions': 'Is the object blue?'}}}
-            if decisions else {'model': model, 'messages': [{'role': 'user', 'content': 'Reply exactly PONG.'}], 'stream': False})
+            if decisions else {'model': model, 'messages': [{'role': 'user', 'content': 'Reply exactly PONG.'}], 'stream': False,
+                  'provider': {'allow_fallbacks': False}})  # Test this model, never its fallback (D-66).
     cost = None
     request = urllib.request.Request(path,
         data=json.dumps(body).encode(),

@@ -33,7 +33,8 @@ def verify_endpoint(store, key, infer=False):
     result = {'models_verified':True, 'inference_verified':False}
     if not infer:
         return result
-    body = {'model':model, 'messages':[{'role':'user','content':'Reply exactly PONG.'}], 'stream':False}
+    body = {'model':model, 'messages':[{'role':'user','content':'Reply exactly PONG.'}], 'stream':False,
+            'provider':{'allow_fallbacks':False}}
     try:
         with opener.open(urllib.request.Request(base+'/chat/completions',data=json.dumps(body).encode(),headers=headers),timeout=100) as response:
             value = json.loads(response.read(65536))

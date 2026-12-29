@@ -477,6 +477,30 @@ def classify(text):
     return BridgeError(502,"provider_error","CLI 未正常完成；原始錯誤不寫入本機紀錄。")
 
 
+# D-65: categories the provider documents; anything else is recorded as "other".
+REFUSAL_CATEGORIES=frozenset({'cyber','cryptanalysis','bio','frontier_llm','reasoning_extraction','general_harms'})
+
+
+def claude_refusal(events,result):
+    """The requested model's safety classifier declined (D-65). The CLI may then answer with a
+    model of its own choice; that answer is never returned as the requested model's."""
+    category=None;refused=result.get('stop_reason')=='refusal'
+    for event in events:
+        if event.get('type')=='system' and event.get('subtype') in {'model_refusal_fallback','model_refusal_no_fallback'}:
+            refused=True;category=category or event.get('api_refusal_category')
+        elif event.get('type')=='assistant' and isinstance(event.get('message'),dict):
+            message=event['message']
+            if message.get('stop_reason')=='refusal':
+                details=message.get('stop_details')
+                refused=True;category=category or (details.get('category') if isinstance(details,dict) else None)
+    if not refused:return None
+    if category is None:category='unspecified'
+    elif not isinstance(category,str) or category not in REFUSAL_CATEGORIES:category='other'
+    message=('模型的安全分類器拒絕了這份內容，重送同一份通常會再次被拒。'
+        +('請改寫要求模型輸出推理過程的提示或欄位。' if category=='reasoning_extraction' else '請調整內容，或在 models 指定備援模型。'))
+    return BridgeError(403,'content_refusal',message,refusal=category)
+
+
 def _token_count(value):
     if isinstance(value,bool) or not isinstance(value,int) or value<0:
         raise BridgeError(502,'usage_unavailable','CLI 未回報有效 token 用量，無法換算牌價。')
@@ -554,6 +578,8 @@ def call_claude(spec,settings,cancel,cwd):
             result=next(e for e in reversed(events) if e.get("type")=="result")
         except (ValueError,StopIteration):
             raise BridgeError(502,"invalid_provider_response","CLI 回應不是合法 JSON。") from None
+        refusal=claude_refusal(events,result)
+        if refusal:raise refusal
         if child.proc.returncode or result.get("is_error"):
             raise classify(str(result.get("result", "")))
         # Preserve verified usage before Runtime rejects a missing native output.

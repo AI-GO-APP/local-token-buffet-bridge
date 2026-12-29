@@ -44,6 +44,7 @@ profile 下 `bridge.sqlite`，WAL 模式、`secure_delete=ON`；並行存取用 
 | cloudflare_account_id | string 空值 | 首次 plan 綁定的自有 Cloudflare 帳戶。 |
 | cloudflare_worker_name | string 空值 | 裝置 Worker 名稱，重複部署沿用。 |
 | parameter_policy | string `strict` | D-51：`strict` 對無等價 CLI 控制的欄位回 400；`openrouter` 丟棄並以 `X-Bridge-Ignored-Parameters` 回報。只能以 `/manage/settings` body `{"parameter_policy":...}` 單獨修改，下一筆請求生效。 |
+| default_fallbacks | object `{"claude":"","codex":""}` | D-66：各來源模型的預設備援（已登錄的外部 model id），空字串為不使用。只能以 `/manage/settings` body `{"default_fallbacks":...}` 單獨修改，下一筆請求生效；登錄清單移除該模型時自動清空。 |
 
 startup 不在 settings 表，是 Windows HKCU Run／平台啟動設定；隔離 UI 測試不得誤改正式啟動設定。
 
@@ -111,6 +112,9 @@ profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（
 | total_ms | INTEGER | 從受理保留名額到終態的 monotonic 耗時；舊列或未觀測時 null |
 | finish_reason | TEXT | D-55：成功終態的 finish_reason（stop／length／content_filter／tool_calls；Decisions 為 stop）；失敗或舊列 null |
 | cache_discount | REAL | D-55：快取價目相對一般輸入價目省下的 USD（快取寫入較貴時為負）；無快取 token 或舊列 null |
+| refusal_category | TEXT | D-65：安全分類器拒絕的固定分類；沒有拒絕或舊列 null |
+| refused_model | TEXT | D-65：最後一個拒絕內容的外部 model id；備援成功時 model 是實際回答的模型；沒有拒絕或舊列 null |
+| requested_model | TEXT | D-52／D-66：換到備援時原本要求的外部 model id；沒有換模型或舊列 null |
 | client_request_id | TEXT | 選用 UUID request 識別碼，用於去重／receipt；不納入一般 CSV |
 | request_digest | TEXT | 帶 Key id 的 canonical JSON SHA256，僅檢查識別碼內容衝突；不存原文、不納入 CSV |
 

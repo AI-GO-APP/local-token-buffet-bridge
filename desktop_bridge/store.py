@@ -31,11 +31,13 @@ DEFAULTS = {"port": 8920, "accepting": True, "retention_days": 30, "timeout_s": 
 DEFAULTS.update(device_id="",cloudflare_account_id="",cloudflare_worker_name="")
 # D-51: "strict" answers 400 for parameters without a CLI equivalent; "openrouter" drops and reports them.
 DEFAULTS.update(parameter_policy="strict")
+# D-66: per requested source, the registered model that takes over when the caller listed none; "" is off.
+DEFAULTS.update(default_fallbacks={"claude": "", "codex": ""})
 LOG_COLUMNS = ("id", "key_id", "model", "provider", "created_ts", "started_ts", "finished_ts",
                "status", "http_status", "error_code", "duration_ms", "input_bytes", "output_bytes",
                "prompt_tokens", "completion_tokens", "cost_usd", "pricing_model", "pricing_fetched_ts", "cached_tokens", "cache_write_tokens", "reasoning_tokens",
                "protocol", "question_count", "calls_started", "calls_completed", "billing_complete",
-               "finish_reason", "cache_discount")
+               "finish_reason", "cache_discount", "refusal_category", "refused_model", "requested_model")
 LOG_COLUMNS += TIMING_COLUMNS + LEASE_COLUMNS + PROFILE_COLUMNS
 
 
@@ -76,7 +78,7 @@ class Store:
         columns={row[1] for row in self.db.execute('pragma table_info(requests)')}
         for name,kind in (('cost_usd','real'),('pricing_model','text'),('pricing_fetched_ts','real'),('client_request_id','text'),('request_digest','text'),('cached_tokens','integer'),('cache_write_tokens','integer'),('reasoning_tokens','integer'),
                           ('protocol','text'),('question_count','integer'),('calls_started','integer'),('calls_completed','integer'),('billing_complete','integer'),
-                          ('finish_reason','text'),('cache_discount','real'),
+                          ('finish_reason','text'),('refusal_category','text'),('refused_model','text'),('requested_model','text'),('cache_discount','real'),
                           *((name,'integer') for name in TIMING_COLUMNS + LEASE_COLUMNS),
                           *((name,'text') for name in PROFILE_COLUMNS)):
             if name not in columns:self.db.execute(f'alter table requests add column {name} {kind}')
