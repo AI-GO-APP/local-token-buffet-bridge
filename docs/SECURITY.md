@@ -12,7 +12,7 @@ Windows 0.8.2 原生入口另將 API／管理 listener 設為 `SO_EXCLUSIVEADDRU
 
 ## 內容不落地與 CLI
 
-Bridge 只持久保存 allowlist metadata、牌價、設定與 OS 保護憑證。請求／結果經 RAM、stdin/stdout pipe 與 loopback；不建立 prompt／schema 暫存檔，不把 caller 內容放在 argv。Claude 的 caller system／developer 指令與外部 response schema 以 stdin 包裝後處理，使用固定服務 system prompt；不是原生 API system role 或 CLI `--json-schema` 的完全等價映射。自有 Decisions 僅將 repo 產生的固定結構／陣列長度交給原生 `--json-schema`，argv 沒有 state／instructions／criteria 名稱或外部 schema。Structured output 仍由 Bridge 驗證，不符合回 502，已發生的 token／成本仍留回執。
+Bridge 只持久保存 allowlist metadata、牌價、設定與 OS 保護憑證。請求／結果經 RAM、stdin/stdout pipe 與 loopback；不建立 prompt／schema 暫存檔，不把 caller 內容放在 argv。Claude 的 caller system／developer 指令與外部 response schema 以 stdin 包裝後處理，使用固定服務 system prompt；不是原生 API system role 的完全等價映射。符合條件的外部 schema 經 stdin 的 `initialize` 訊息交給 CLI 原生結構化輸出（D-67），唯一允許的工具是回傳答案用的 StructuredOutput，`--tools` 仍為空；含 `pattern` 的 schema 不交給 CLI 編譯。自有 Decisions 僅將 repo 產生的固定結構／陣列長度交給原生 `--json-schema`，argv 沒有 state／instructions／criteria 名稱或外部 schema。Structured output 仍由 Bridge 驗證，不符合回 502，已發生的 token／成本仍留回執。
 
 Codex 使用 ephemeral thread、拒絕非允許工具事件；Claude 使用 restricted、空 tools／MCP、停 session persistence。共用 provider environment 採 OS／訂閱目錄／proxy 必要項 allowlist，不傳一般雲端秘密。Windows Job Object 只管理自有程序，不是阻擋所有本機檔案讀取的 OS sandbox；CLI 版本變更仍需負面測試。不操作其他正在使用的 CLI session 或全域登入。
 
