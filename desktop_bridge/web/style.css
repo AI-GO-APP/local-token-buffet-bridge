@@ -219,6 +219,7 @@ label small { display: block; color: var(--muted); font-size: 11px; line-height:
 details { border-top: 1px solid var(--border); padding-top: 16px; }
 summary { color: var(--ink-2); cursor: pointer; font-size: 12px; margin-bottom: 15px; }
 details label { display: block; margin: 12px 0 16px; }
+.fallback-card { margin-top: 20px; }
 .model-row { padding: 20px 22px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 2fr 1fr 2fr auto; gap: 14px; align-items: end; }
 .model-row label { min-width: 0; }
 .model-row .icon-button { margin-bottom: 5px; }

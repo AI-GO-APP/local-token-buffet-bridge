@@ -58,6 +58,7 @@ class Inference:
     generated_schema: bool = False
     # OpenRouter compatibility (D-51/D-52); appended so positional construction stays valid.
     fallbacks: list = field(default_factory=list)
+    device_fallback: bool = False  # fallbacks came from the owner's setting, not the caller (D-66).
     provider_preferences: dict = field(default_factory=dict)
     ignored: list = field(default_factory=list)
     healing: bool = False

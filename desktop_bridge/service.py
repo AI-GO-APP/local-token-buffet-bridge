@@ -35,7 +35,13 @@ FALLBACK_ERRORS = {'provider_authentication', 'rate_limit_exceeded', 'model_not_
 NO_FALLBACK_REFUSALS = {'reasoning_extraction', 'general_harms'}
 
 
-def can_fall_back(error):
+# D-66: these break the whole source, so a device default on the same source would fail the same way.
+SOURCE_ERRORS = {'provider_authentication', 'cli_missing', 'session_isolation', 'profile_isolation'}
+
+
+def can_fall_back(error, spec, target):
+    if spec.device_fallback and error.category in SOURCE_ERRORS and target['provider'] == spec.model['provider']:
+        return False
     return (error.category in FALLBACK_ERRORS
             or error.category == 'content_refusal' and error.refusal not in NO_FALLBACK_REFUSALS)
 
@@ -301,7 +307,7 @@ class Runtime:
                 class DefaultSettings:
                     def get(self,name): return default if name=="default_model" else store.get(name)
                 settings=DefaultSettings()
-        try: return self.route(validator(body,settings,caller))
+        try: return self.with_device_fallback(self.route(validator(body,settings,caller)),body,caller)
         except BridgeError as error:
             if error.category!="model_not_found": raise
         # Discovered native IDs can be called without mutating the owner's model registry.
@@ -310,25 +316,41 @@ class Runtime:
         base=settings
         class RoutingSettings:
             def get(self,name): return merged if name=='models' else base.get(name)
-        return self.route(validator(body,RoutingSettings(),caller))
+        return self.with_device_fallback(self.route(validator(body,RoutingSettings(),caller)),body,caller)
 
     def route(self,spec):
         """Apply OpenRouter provider preferences to the candidate models (D-52)."""
         if isinstance(spec,DecisionSpec) or not spec.provider_preferences:return spec
-        preferences=spec.provider_preferences
-        def rates(model):
-            if not preferences.get('max_price'):return None
-            try:return self.pricing.quote(model).pricing
-            except BridgeError:return None  # Pricing failure is reported at execution, before inference.
-        candidates=[m for m in [spec.model,*spec.fallbacks] if provider_allows(m,preferences,rates(m))]
+        candidates=[m for m in [spec.model,*spec.fallbacks] if self.allowed(m,spec.provider_preferences)]
         if not candidates:
             raise BridgeError(404,'no_endpoints_found','沒有符合 provider 偏好的模型端點。','provider')
         spec.model,spec.fallbacks=candidates[0],candidates[1:]
         return spec
 
+    def allowed(self,model,preferences):
+        rates=None
+        if preferences.get('max_price'):
+            try:rates=self.pricing.quote(model).pricing
+            except BridgeError:pass  # Pricing failure is reported at execution, before inference.
+        return provider_allows(model,preferences,rates)
+
+    def with_device_fallback(self,spec,body,caller):
+        """Add the owner's default for this source when the caller chose no `models` (D-66).
+        Runs after route(), so it never stands in for a model the caller's preferences excluded."""
+        if isinstance(spec,DecisionSpec) or body.get('models') is not None:return spec
+        preferences=spec.provider_preferences or {}
+        if preferences.get('allow_fallbacks') is False:return spec
+        wanted=self.store.get('default_fallbacks').get(spec.model['provider'])
+        target=next((m for m in self.store.get('models') if m['id']==wanted),None)
+        if (target and target['id']!=spec.model['id'] and target['provider'] in caller['providers']
+                and self.allowed(target,preferences)):
+            spec.fallbacks,spec.device_fallback=[target],True
+        return spec
+
     def run_chat(self,task,spec,quote,deadline,generation):
         """Run the chat spec, moving to the next `models` entry only before any usage exists (D-52),
-        or after a safety classifier declined the content (D-65)."""
+        or after a safety classifier declined the content (D-65). The list is the caller's, or the
+        owner's single default for the source (D-66)."""
         fallbacks=list(spec.fallbacks)
         primary=spec.model
         spec=for_model(spec,spec.model)
@@ -338,7 +360,7 @@ class Runtime:
                 text,usage,finish=self.run_call(task,spec,quote,deadline,generation)
                 return text,usage,finish,spec,quote,generation
             except BridgeError as error:
-                if not fallbacks or not can_fall_back(error) or task.usage is not before:
+                if not fallbacks or not can_fall_back(error,spec,fallbacks[0]) or task.usage is not before:
                     if spec.model is not primary:
                         # The caller's except block observes the primary model only.
                         self.models.observe(spec.model,task.protocol,generation,error,key_profile=task.key_profile)
@@ -347,6 +369,7 @@ class Runtime:
                 self.models.observe(spec.model,task.protocol,generation,error,key_profile=task.key_profile)
             spec=for_model(spec,fallbacks.pop(0))
             task.routing.update(model=spec.model['id'],provider=spec.model['provider'])
+            self.store.update_request(task.id,requested_model=primary['id'])
             generation=self.models.key_generation(spec.model['provider'],task.key_profile)
             quote=self.pricing.quote(spec.model)
 
@@ -792,7 +815,8 @@ class ApiServer:
                         model=body['model']
                         body=({'model':model,'state':'A synthetic object is blue.',
                                'questions':{'blue':{'type':'noul','instructions':'Is the object blue?'}}}
-                              if protocol=='decisions' else {'model':model,'messages':[{'role':'user','content':'Reply exactly PONG.'}]})
+                              if protocol=='decisions' else {'model':model,'messages':[{'role':'user','content':'Reply exactly PONG.'}],
+                              'provider':{'allow_fallbacks':False}})  # Probe this model, never its fallback (D-66).
                     deadline=None
                     if self.headers.get("X-Bridge-Deadline"):
                         try:

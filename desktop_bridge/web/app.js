@@ -43,7 +43,7 @@ function statusBadge(status) { return badge(statuses[status] || status, status =
 function empty(title, text, action = "") { return `<div class="empty"><span class="empty-icon"><svg><use href="#i-pulse"/></svg></span><h3>${esc(title)}</h3><p>${esc(text)}</p>${action}</div>`; }
 function logTable(rows, full = false) {
   if (!rows.length) return empty(full ? "沒有符合條件的請求" : "準備好迎接第一個請求", full ? "試著切換篩選條件，或在服務發出請求後回來查看。" : "建立 Key，將你的服務連接到 Bridge。", full ? "" : '<button class="secondary compact" id="empty-connect">開始接入 →</button>');
-  return `<table><thead><tr><th>模型 / 來源</th><th>狀態</th><th>耗時</th>${full ? "<th>HTTP</th><th>輸入 / 輸出 tokens</th><th>牌價估值 USD</th><th>錯誤分類</th>" : ""}<th>時間</th></tr></thead><tbody>${rows.map(row => `<tr><td class="model">${esc(row.model || "未指定模型")}</td><td>${statusBadge(row.status)}</td><td>${row.duration_ms == null ? "—" : `${(row.duration_ms / 1000).toFixed(2)} s`}</td>${full ? `<td>${esc(row.http_status ?? "—")}</td><td>${esc(row.prompt_tokens ?? 0)} / ${esc(row.completion_tokens ?? 0)}</td><td class="numeric">${row.cost_usd == null ? "—" : esc(Number(row.cost_usd).toFixed(6))}</td><td>${esc(row.error_code || "—")}</td>` : ""}<td>${date(row.created_ts)}</td></tr>`).join("")}</tbody></table>`;
+  return `<table><thead><tr><th>模型 / 來源</th><th>狀態</th><th>耗時</th>${full ? "<th>HTTP</th><th>輸入 / 輸出 tokens</th><th>牌價估值 USD</th><th>錯誤分類</th>" : ""}<th>時間</th></tr></thead><tbody>${rows.map(row => `<tr><td class="model">${esc(row.model || "未指定模型")}${row.requested_model && row.requested_model !== row.model ? `<div class="muted">原要求 ${esc(row.requested_model)}</div>` : ""}</td><td>${statusBadge(row.status)}</td><td>${row.duration_ms == null ? "—" : `${(row.duration_ms / 1000).toFixed(2)} s`}</td>${full ? `<td>${esc(row.http_status ?? "—")}</td><td>${esc(row.prompt_tokens ?? 0)} / ${esc(row.completion_tokens ?? 0)}</td><td class="numeric">${row.cost_usd == null ? "—" : esc(Number(row.cost_usd).toFixed(6))}</td><td>${esc(row.error_code || "—")}</td>` : ""}<td>${date(row.created_ts)}</td></tr>`).join("")}</tbody></table>`;
 }
 const htmlCache = new Map();
 function updateHTML(id, html) { if (htmlCache.get(id) !== html) { $(id).innerHTML = html; htmlCache.set(id, html); } }
@@ -85,6 +85,7 @@ function render() {
   $("capacity-resident").disabled = !supported;
   $("save-capacity").disabled = state.accepting || state.queued_requests > 0 || state.running_requests > 0;
   $("capacity-status").textContent = `有效設定：常駐 ${pool.resident_target || 0}／併發 ${state.max_execution_workers}／受理 ${state.max_concurrent_requests} · 待命 ${pool.idle || 0} · 啟動 ${pool.starting || 0} · 使用中 ${pool.active || 0} · 清理 ${pool.closing || 0}${state.accepting ? " · 請先暫停接單" : " · 已暫停接單"}${supported ? "" : " · 此平台尚未開放常駐"}${pool.quarantined || pool.unavailable ? " · 常駐池異常，請排空並重啟 Bridge" : ""}`;
+  renderFallbacks();
   if (!initialized) { fillSettings(); renderModels(); initialized = true; }
 }
 async function refresh() {
@@ -277,6 +278,23 @@ function fillSettings() { fillCapacity(); const form = $("settings-form"); for (
 function settingsData() { const values = {...state.settings, startup:state.startup}; for (const input of $("settings-form").elements) { if (!input.name) continue; values[input.name] = input.type === "checkbox" ? input.checked : input.type === "number" ? Number(input.value) : input.value.trim(); } return values; }
 $("settings-form").addEventListener("submit", e => { e.preventDefault(); run(document.querySelector('[form="settings-form"]'), async () => { if (!state) throw new Error("請等待管理台連線。"); await api("/manage/settings", settingsData()); toast("設定已儲存；連接埠變更會在重啟後生效。"); await refresh(); }); });
 function modelRow(model = {id:"",provider:"claude",native:""}) { return `<div class="model-row"><label>呼叫端模型名稱<input data-model="id" value="${esc(model.id)}" placeholder="anthropic/model-name" required></label><label>來源<select data-model="provider"><option value="claude" ${model.provider === "claude" ? "selected" : ""}>Claude</option><option value="codex" ${model.provider === "codex" ? "selected" : ""}>Codex</option></select></label><label>原生模型 ID<input data-model="native" value="${esc(model.native)}" placeholder="CLI model ID" required></label><button class="icon-button remove-model" aria-label="移除此模型">×</button></div>`; }
+const fallbackDirty = new Set();
+function renderFallbacks() {
+  for (const provider of ["claude", "codex"]) {
+    const select = $(`fallback-${provider}`), saved = state.settings.default_fallbacks?.[provider] || "";
+    const wanted = fallbackDirty.has(provider) ? select.value : saved;
+    updateHTML(select.id, `<option value="">不使用</option>${state.settings.models.map(m => `<option value="${esc(m.id)}">${esc(m.id)}</option>`).join("")}`);
+    if (select.value !== wanted) select.value = state.settings.models.some(m => m.id === wanted) ? wanted : "";
+  }
+}
+$("fallback-form").addEventListener("change", e => fallbackDirty.add(e.target.dataset.fallback));
+$("fallback-form").addEventListener("submit", e => { e.preventDefault(); run($("save-fallbacks"), async () => {
+  if (!state) throw new Error("請等待管理台連線。");
+  const default_fallbacks = {claude:$("fallback-claude").value, codex:$("fallback-codex").value};
+  await api("/manage/settings", {default_fallbacks});
+  state.settings.default_fallbacks = default_fallbacks; fallbackDirty.clear();
+  toast("預設備援已儲存"); await refresh();
+}); });
 function renderModels() { $("model-editor").innerHTML = state.settings.models.map(modelRow).join(""); }
 $("add-model").addEventListener("click", () => { $("model-editor").insertAdjacentHTML("beforeend", modelRow()); $("model-editor").lastElementChild.querySelector("input").focus(); });
 $("model-editor").addEventListener("click", e => { const button = e.target.closest(".remove-model"); if (button) button.closest(".model-row").remove(); });

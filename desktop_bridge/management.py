@@ -192,7 +192,7 @@ class ManagementServer:
         threading.Thread(target=check, daemon=True, name="bridge-auth-status").start()
 
     def state(self):
-        settings = {k: self.store.get(k) for k in ("public_url", "tunnel_name", "port", "retention_days", "timeout_s", "inference_workers", "inference_pending", "inference_resident", "claude_path", "codex_path", "models", "relay_enabled")}
+        settings = {k: self.store.get(k) for k in ("public_url", "tunnel_name", "port", "retention_days", "timeout_s", "inference_workers", "inference_pending", "inference_resident", "claude_path", "codex_path", "models", "relay_enabled", "default_fallbacks")}
         with self.store.lock:
             counts = dict(self.store.db.execute("select status,count(*) from requests group by status"))
         keys = self.store.keys()
@@ -318,6 +318,13 @@ class ManagementServer:
             with self.store.lock, self.store.db:
                 self.store.db.execute("insert or replace into settings values (?,?)",('parameter_policy',json.dumps(data['parameter_policy'])))
             return
+        if set(data)=={'default_fallbacks'}:
+            # Dedicated narrow API (D-66); takes effect on the next request, no restart.
+            chosen=data['default_fallbacks'];known={m['id'] for m in self.store.get('models')}|{''}
+            if (not isinstance(chosen,dict) or set(chosen)!={'claude','codex'}
+                    or any(not isinstance(v,str) or v not in known for v in chosen.values())):raise ValueError()
+            self.store.set('default_fallbacks',chosen)
+            return
         for name in (capacity_fields|{'inference_resident'})&set(data):
             if type(data[name]) is not int or data[name]!=self.store.get(name):
                 raise ValueError('Supply both capacity settings in a dedicated paused/idle request.')
@@ -346,6 +353,8 @@ class ManagementServer:
         if len({m["id"] for m in clean}) != len(clean): raise ValueError()
         if type(data.get("startup")) is not bool or type(data.get("relay_enabled")) is not bool: raise ValueError()
         if data["relay_enabled"] and (not values["public_url"] or not secret.load(self.store.directory)): raise ValueError()
+        registered={m['id'] for m in clean}
+        values['default_fallbacks']={p:m if m in registered else '' for p,m in self.store.get('default_fallbacks').items()}
         values.update(models=clean, default_model=keep_default(clean,self.store.get('default_model')), relay_enabled=data["relay_enabled"])
         old_url, old_relay = self.store.get("public_url"), self.store.get("relay_enabled")
         if data["startup"] != startup_enabled(self.store.directory): set_startup(data["startup"], self.store.directory)

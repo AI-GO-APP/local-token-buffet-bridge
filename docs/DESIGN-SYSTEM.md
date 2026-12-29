@@ -51,7 +51,7 @@
 | 串接指南 | endpoint→模型→明確需額度的測試→範例；測試 Key 不保存並清空，不能自動執行測試。 |
 | Key | 提示只顯示一次、服務表、建立／輪替／撤銷 modal；新建兩來源預選，輪替不擴權。完整 Key 只在一次性 modal，關閉清空 DOM。 |
 | 請求紀錄 | 狀態／來源篩選、CSV、清除確認、metadata表。含 token、牌價估值USD，不顯示原始內容；未知 cost 顯示破折號。 |
-| 模型管理 | 可編輯映射列；id／provider／native與刪除；說明保存預設模型的實際規則，不誤稱第一列永遠預設。 |
+| 模型管理 | 可編輯映射列；id／provider／native與刪除；說明保存預設模型的實際規則，不誤稱第一列永遠預設。「預設備援」（D-66）為獨立 settings-card form，Claude 與 ChatGPT（Codex）各一個下拉，含「不使用」，只列已儲存的模型；請求紀錄換過模型時在模型下方顯示「原要求」。 |
 | 連線與設定 | 設定敘述／欄位兩欄卡；窄版單欄。「Cloudflare Worker」卡（D-60）在同一處依序放授權 Cloudflare、選帳戶、部署 Worker，與精靈第 3 步共用元件；手動網址、Device Secret 與 Named Tunnel 收在進階摺疊。Windows update 卡採相同結構，清楚分 Windows 安裝版本與共用核心版本。 |
 
 ## 互動與可及性
