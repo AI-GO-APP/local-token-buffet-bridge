@@ -128,6 +128,6 @@ D-67（2026-12-29）：`test_native_schema.py` 驗證 schema 與內容只走 std
 
 D-68（2026-12-29）：`test_native_schema.py` 驗證 `json_object` 使用固定 object schema、純文字請求不使用原生輸出，以及只取出唯一的完整 object；`test_openrouter_compat.py` 驗證取出只套用於 `json_object`。合成對照數字見決策 D-68。
 
-D-69（2026-12-29）：`test_native_schema.py` 驗證沒有列出欄位的請求在 Haiku 與未實測模型不使用原生輸出，列出欄位的 schema 仍可使用。真實模型驗證需檢查欄位名稱，不能只檢查是否為合法 JSON。
+D-69（2026-12-29）：`test_native_schema.py` 驗證沒有列出欄位的請求在 Haiku 與未實測模型不使用原生輸出，列出欄位的 schema 仍可使用。真實模型驗證需檢查欄位名稱，不能只檢查是否為合法 JSON。發布與更新見 [0.9.27 收據](qa/2026-12-29-windows-0927.md)。
 
 D-66（2026-12-29）：`test_default_fallback.py` 驗證預設備援的觸發、呼叫端優先與停用、Key 權限與偏好、同來源失敗不重試、只換一次、Decisions 不套用，以及設定儲存與清除。Claude 備援已啟用，見 [0.9.24 收據](qa/2026-12-29-windows-0924.md)；Codex 備援待裝置安裝並登入 Codex 後實測。
