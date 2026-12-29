@@ -66,7 +66,7 @@ def test_claude_dynamic_content_is_only_in_stdin(monkeypatch,tmp_path,extra,turn
     monkeypatch.setattr(providers,'Child',Child)
     monkeypatch.setattr(providers,'status',lambda *_,**kwargs:{'ready':True})
     monkeypatch.setattr(providers,'executable',lambda *_:'synthetic-cli')
-    spec=isolated(SimpleNamespace(model={'native':'test'},system=system,schema=schema,effort=None,messages=[{'parts':[{'type':'text','text':'synthetic-user-canary'}]}]))
+    spec=isolated(SimpleNamespace(model={'native':'test','id':'anthropic/claude-opus-5.5'},system=system,schema=schema,effort=None,messages=[{'parts':[{'type':'text','text':'synthetic-user-canary'}]}]))
     assert providers.call_claude(spec,{'timeout_s':10},threading.Event(),tmp_path)[0]=='{}'
     assert system in captured['payload'] and schema['description'] in captured['payload']
     assert all(marker not in ' '.join(captured['command']) for marker in (system,schema['description'],'synthetic-user-canary'))

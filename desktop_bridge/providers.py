@@ -540,7 +540,7 @@ def call_claude(spec,settings,cancel,cwd):
     if not spec.schema and getattr(spec,'format',None)=='json_object':
         shaped=copy.copy(spec)
         shaped.schema=native_schema.ANY_OBJECT
-    if shaped.schema and not getattr(spec,'generated_schema',False) and native_schema.supported(shaped.schema):
+    if shaped.schema and not getattr(spec,'generated_schema',False) and native_schema.supported(shaped.schema,spec.model['id']):
         result=_claude_inference(shaped,settings,cancel,cwd,native=True)
         if result is not None:return result
         check()  # The API declined the schema before any inference; use the prompt-only path once.
