@@ -15,7 +15,7 @@
 3. POST `<base_url>/chat/completions`，只送 `model`、`messages`、`stream:false`。設合理 User-Agent、100 秒 timeout、停用自動重試。
 4. 核對真實文字與數值型 `usage.cost`。其值是 USD 牌價估值，非 OpenRouter 實際帳單，無需 OpenRouter Key。
 5. 檢查 client／SDK 是否偷偷附加 temperature、token 上限或 stream。裝置 parameter_policy 為 strict（預設）時，沒有等價 CLI 控制的參數回 400，不能把錯誤吞掉；為 openrouter 時改為忽略，欄位名列在回應 header `X-Bridge-Ignored-Parameters`，呼叫端應記錄而非假設生效（D-51）。`models` 備援、provider 偏好、cache_control、trace 照 OpenRouter 語意接受（D-52）。工具最多 256 個定義及 tool_choice／工具歷史，需符合原函式 schema；不會代執行本機工具。
-6. 模擬供應端關閉／無效 Key，確認消費端能顯示 503／401，不會無限重試或默默改用其他付費供應商。
+6. 模擬供應端關閉／無效 Key，確認消費端能顯示 503／401，並把 403 `content_refusal` 當成不可重試，不會無限重試或默默改用其他付費供應商。
 
 ## 模型查詢與 Jev 使用端
 

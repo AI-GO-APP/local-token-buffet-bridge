@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.24：以 core 0.9.37 重新打包 Windows internal 安裝器，帶入內容拒絕的明確回報與指定備援（D-65）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.23：以 core 0.9.36 重新打包 Windows internal 安裝器，帶入結構化輸出多餘欄位修正（D-64）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.22：以 core 0.9.35 重新打包 Windows internal 安裝器，帶入更新中止修正。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.21：以 core 0.9.34 重新打包 Windows internal 安裝器，帶入轉錄速度修正。安裝器更新不部署 Worker，沿用原 URL／device／Key。
@@ -23,6 +24,12 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.37] - 2026-12-29
+
+- 模型的安全分類器拒絕內容時，改回 403 `content_refusal` 並附 `refusal_category`，不再顯示成 502 `model_mismatch`（D-65）。原樣重送通常會再次被拒，呼叫端應停止重試。
+- 請求有列 `models` 時，被拒的內容會改由下一個指定模型回答，回應的 `model` 是實際模型。`reasoning_extraction` 與 `general_harms` 不換模型，需要調整內容。
+- 請求紀錄新增 `refusal_category` 與 `refused_model`，不含內容。
 
 ## [0.9.36] - 2026-12-27
 

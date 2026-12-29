@@ -111,6 +111,8 @@ profile_id 對應 `<data-dir>/profiles/<profile_id>/{home,claude,codex,work}`（
 | total_ms | INTEGER | 從受理保留名額到終態的 monotonic 耗時；舊列或未觀測時 null |
 | finish_reason | TEXT | D-55：成功終態的 finish_reason（stop／length／content_filter／tool_calls；Decisions 為 stop）；失敗或舊列 null |
 | cache_discount | REAL | D-55：快取價目相對一般輸入價目省下的 USD（快取寫入較貴時為負）；無快取 token 或舊列 null |
+| refusal_category | TEXT | D-65：安全分類器拒絕的固定分類；沒有拒絕或舊列 null |
+| refused_model | TEXT | D-65：最後一個拒絕內容的外部 model id；備援成功時 model 是實際回答的模型；沒有拒絕或舊列 null |
 | client_request_id | TEXT | 選用 UUID request 識別碼，用於去重／receipt；不納入一般 CSV |
 | request_digest | TEXT | 帶 Key id 的 canonical JSON SHA256，僅檢查識別碼內容衝突；不存原文、不納入 CSV |
 

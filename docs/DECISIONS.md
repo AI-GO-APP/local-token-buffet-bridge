@@ -1,5 +1,10 @@
 # 產品決策紀錄
 
+**D-65 採用 2026-12-29：安全分類器拒絕內容時明確回報，只換到呼叫端指定的模型。** Claude 的安全分類器拒絕請求時，Claude CLI 預設會自己改用另一個模型回答（`model_refusal_fallback`）。Bridge 核對到模型不符，過去整筆回 502 `model_mismatch`，呼叫端以為是暫時故障而重送。2026-12-22 至 12-29 共 80 筆 `model_mismatch` 全是 Opus 5.5，且常是同樣大小的請求連續失敗 5～6 次。這些舊紀錄沒有拒絕類別，因此歸因來自 CLI 行為與紀錄特徵，沒有逐筆證實。三個取捨：
+（1）**回 403 `content_refusal`，附 `refusal_category`。** 從 CLI 的拒絕事件或 `stop_reason: refusal` 判斷，先於登入、限流等文字分類。類別只收固定清單，未提供記 `unspecified`，沒見過的值記 `other`；不回傳或保存供應商的說明文字。沒有拒絕訊號的模型不符仍是 502 `model_mismatch`。
+（2）**CLI 自選模型的答案不採用。** 呼叫端沒有同意換模型，費用也無法正確估算。呼叫端有列 `models` 時，才由 Bridge 依序改用下一個；這是 D-52「推論前失敗才切換」的明確例外，因為拒絕是已知的終局，不是執行狀態未知。`reasoning_extraction` 與 `general_harms` 不換模型，官方對前者的建議是修改提示。Decisions 不換模型。
+（3）**用量不假裝完整。** 被拒的那次呼叫可能已用掉額度，但沒有可靠的歸屬，所以不計入 cost，`billing_complete` 記 0，備援成功也一樣。沒有關閉 CLI 的自動換模型，因此被拒時 CLI 仍可能多做一次推論；關閉後的輸出形狀尚未實測。
+
 **D-64 採用 2026-12-27：結構化輸出先移除 schema 不允許的欄位再驗證。** 一般 Chat 的 schema 只寫在提示裡交給 Claude CLI，沒有原生強制，模型偶爾多回一個約定外的欄位（多半是空值），原本整筆 502。2026-12-27 一個呼叫端約一成請求因 `invalid_structured_output` 失敗；以合成憑證重現的 7 筆中 6 筆只是多一個欄位，1 筆是 JSON 語法錯誤。現在輸出解析後，移除 `additionalProperties:false` 的物件裡沒宣告的欄位（含巢狀物件、陣列與單一可用的 `anyOf`／`oneOf` 分支），再做原本的完整驗證。這些欄位依呼叫端自己的 schema 本來就不可能通過；不補值、不改值，缺欄位、型別或 enum 錯誤仍回 502。適用所有 `json_schema` 請求，不需 `response-healing`；工具提案只清外層，`arguments` 原樣以函式 schema 驗證；Decisions 不變。schema 沒禁止額外欄位、用 `patternProperties`、或有兩個以上可用分支時不動。未採用把呼叫端 schema 放進 CLI `--json-schema`：呼叫端內容不得進程序參數。只改裝置端，Worker 不必重新部署。
 
 **D-63 採用 2026-12-27：新增錄音轉錄與語者分離，用這台電腦的顯示卡執行，格式照 OpenRouter。** 當時判斷 Claude Code／Codex 訂閱都不收聲音（Codex 部分已於 2026-12-28 更正，見本條末段），會議錄音過去只能另外付費轉錄。新增 `POST /api/v1/audio/transcriptions`（與 `/v1/…`），請求與回應欄位照 OpenRouter 的 STT，任何系統換 base URL、Key、model 就能用；長錄音把同一份 body 送 `/bridge/v1/jobs`。三個取捨：

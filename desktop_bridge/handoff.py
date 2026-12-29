@@ -68,7 +68,7 @@ Decisions 支援 noul、choice、score；noul 為機率，score 從 0 編號。�
 Decisions 失敗可能已有消耗；以唯一 UUID 的 X-AIEA-Request-Id 查 /bridge/v1/receipts/<UUID>，核對 billing_status.complete 與已知累計成本。complete=false 不是免費；不要對 408 或斷線自動重送。
 會議錄音轉錄與語者分離 POST: {base}/audio/transcriptions，OpenRouter 相同格式：{{"model":"{TRANSCRIPTION_MODEL}","language":"zh","response_format":"verbose_json","input_audio":{{"data":"<base64>","format":"mp3"}}}}，讀 segments[].speaker／start／end／text；speaker 只在同一次請求內有意義。先 GET model-capabilities 看 transcription.available。錄音超過 10 分鐘請把相同 body 送 {origin}/bridge/v1/jobs，再每 5 秒 GET {origin}/bridge/v1/jobs/{{id}} 讀 result；結果只在記憶體保留 10 分鐘。單次 body 上限 32 MiB，錄音最長 3 小時，建議先轉成 24 kbps 單聲道 mp3。
 AI EA Cloud 整合另見 docs/AI-EA-CLOUD-BEST-PRACTICE.md；該 Cloud 直接以 usage.cost 作會員消耗，不需另一成本欄。
-一般 POST 約 90 秒上限；客戶端 timeout 設 100 秒，自動重試設 0，408/斷線不自動重送以免重複推論。401 檢查 Key（新建同步可能約 20 秒）；403 檢查來源 scope；429 檢查頻率/訂閱；503 檢查裝置在線、CLI 訂閱登入與牌價來源。
+一般 POST 約 90 秒上限；客戶端 timeout 設 100 秒，自動重試設 0，408/斷線不自動重送以免重複推論。401 檢查 Key（新建同步可能約 20 秒）；403 若 error_type 是 content_refusal，表示模型的安全分類器拒絕內容，不要原樣重送，請調整內容或在 models 指定備援模型，其他 403 檢查來源 scope；429 檢查頻率/訂閱；503 檢查裝置在線、CLI 訂閱登入與牌價來源。
 雲端/Web IDE 應從服務端呼叫並將 Key 存入 server secret；不要放進瀏覽器 bundle 或公開 repo。此服務未提供瀏覽器跨域 CORS，不能直接由跨來源網頁前端呼叫。
 裝置需保持開機、登入且 Bridge 運作；不必在這台呼叫端電腦安裝或登入 Claude/Codex。不要修改供應端的登入、Worker、URL 或輪替 Key。'''
     return {'config':config,'request':payload,'prompt':prompt,'contains_key':bool(key),

@@ -76,7 +76,7 @@ python tools/setup_transcription.py --data-dir "<Bridge 資料目錄>"
 |---|---|
 | messages | 必填 array，1–100；一般模式 role／content／name，工具模式可帶 tool history。詳見下節。 |
 | model | 選填 string，不可 null；須已登錄或由 CLI 發現且 Key 允許來源，推論前仍需有效牌價。省略、auto、openrouter/auto 使用保存的 default_model；帳號清單不含它時改用帳號可用的第一個模型（Codex 優先，D-59），不依內容自動選模型。後綴：`:thinking` 未指定 effort 時設 medium；`:free`／`:nitro`／`:floor`／`:exacto`／`:extended`／`:beta` 依 parameter_policy 丟棄回報或 400；`:online` 400。 |
-| models、route | 選填，最多 16 個模型 id；`route` 只接受 `fallback`。`model` 為主、`models` 依序備援；省略 model 時 models[0] 為主。只在前一模型尚無用量且屬推論前失敗（未登入、限流、模型不可用、無牌價、CLI 不可用）時切換；回應 model 為實際模型（D-52）。 |
+| models、route | 選填，最多 16 個模型 id；`route` 只接受 `fallback`。`model` 為主、`models` 依序備援；省略 model 時 models[0] 為主。只在前一模型尚無用量且屬推論前失敗（未登入、限流、模型不可用、無牌價、CLI 不可用）時切換；例外是安全分類器拒絕內容（403 `content_refusal`）也會切換，但 `reasoning_extraction`、`general_harms` 不切換（D-65）。回應 model 為實際模型（D-52）。 |
 | stream | 選填 boolean，省略／false；true 回 400 unsupported_parameter（D-53）。 |
 | stream_options、cache_control、trace | 選填 object 或 null；驗證型別後丟棄。CLI 自動快取，`usage.prompt_tokens_details.cached_tokens` 如實回報；cache_control 也可放在 content part。 |
 | response_format | 選填 object：text、json_object、object 根 json_schema；校驗定義與實際輸出，格式失敗 502。schema 以 `additionalProperties:false` 禁止的多餘欄位會先移除再驗證（D-64），其他不符仍為 502。工具提案模式不可另指定非 null response_format。 |
@@ -115,6 +115,7 @@ usage 含 prompt_tokens、completion_tokens、total_tokens、數值型 cost；�
 |---|---|
 | 400／413／415 | invalid_request、unsupported_parameter、model_not_found、request_too_large；修正輸入，勿原樣重試。 |
 | 401／403 | authentication／forbidden；檢查 Key／scope，不要另建 Worker。 |
+| 403 | content_refusal：模型的安全分類器拒絕內容，`metadata.refusal_category` 為 cyber／cryptanalysis／bio／frontier_llm／reasoning_extraction／general_harms／other／unspecified。勿原樣重試；調整內容或指定 `models` 備援（D-65）。 |
 | 408 | timeout；執行狀態不確定時查 receipt，不能盲目重複計量。 |
 | 409 | request_conflict／request_already_processed；依原 UUID 查回執。 |
 | 429 | queue_full／rate_limit_exceeded；遵守 Retry-After，評估原工作是否已受理。 |

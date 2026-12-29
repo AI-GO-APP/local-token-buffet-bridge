@@ -31,6 +31,13 @@ from .decisions import answer as decision_answer
 FALLBACK_ERRORS = {'provider_authentication', 'rate_limit_exceeded', 'model_not_found', 'pricing_unavailable',
     'cli_missing', 'provider_unavailable', 'codex_profile_unavailable', 'codex_context_unavailable',
     'session_isolation', 'profile_isolation'}
+# D-65: the documented remedy is changing the prompt, not asking another model.
+NO_FALLBACK_REFUSALS = {'reasoning_extraction', 'general_harms'}
+
+
+def can_fall_back(error):
+    return (error.category in FALLBACK_ERRORS
+            or error.category == 'content_refusal' and error.refusal not in NO_FALLBACK_REFUSALS)
 
 
 OPENROUTER_GETS = {'/api/v1/generation', '/api/v1/key', '/api/v1/tools'}
@@ -71,6 +78,7 @@ class Task:
     cache_discount: float | None = None
     calls_started: int = 0
     calls_completed: int = 0
+    refused: bool = False  # A classifier declined at least one call (D-65).
     budget: Budget | None = None
     phase: str = 'validating'
     enqueued: float | None = None
@@ -267,7 +275,7 @@ class Runtime:
 
     def _fail(self,task,error,*,rejected=False):
         # Store a fresh diagnostic: a raised exception's traceback retains caller frames.
-        task.error=BridgeError(error.status,error.category,error.message,error.parameter)
+        task.error=BridgeError(error.status,error.category,error.message,error.parameter,error.refusal)
         self._finish(task,status='rejected' if rejected else 'cancelled' if error.category=='cancelled' else 'failed',
             http_status=error.status,error_code=error.category,finished_ts=time.time())
 
@@ -319,7 +327,8 @@ class Runtime:
         return spec
 
     def run_chat(self,task,spec,quote,deadline,generation):
-        """Run the chat spec, moving to the next `models` entry only before any usage exists (D-52)."""
+        """Run the chat spec, moving to the next `models` entry only before any usage exists (D-52),
+        or after a safety classifier declined the content (D-65)."""
         fallbacks=list(spec.fallbacks)
         primary=spec.model
         spec=for_model(spec,spec.model)
@@ -329,7 +338,7 @@ class Runtime:
                 text,usage,finish=self.run_call(task,spec,quote,deadline,generation)
                 return text,usage,finish,spec,quote,generation
             except BridgeError as error:
-                if not fallbacks or error.category not in FALLBACK_ERRORS or task.usage is not before:
+                if not fallbacks or not can_fall_back(error) or task.usage is not before:
                     if spec.model is not primary:
                         # The caller's except block observes the primary model only.
                         self.models.observe(spec.model,task.protocol,generation,error,key_profile=task.key_profile)
@@ -453,7 +462,13 @@ class Runtime:
                 return max(.001,min(store.get(name),task.budget.remaining())) if name=="timeout_s" else store.get(name)
         task.calls_started+=1
         self.store.update_request(task.id,calls_started=task.calls_started,billing_complete=0)
-        result=self.runner(spec,DeadlineSettings(),task.cancel)
+        try:result=self.runner(spec,DeadlineSettings(),task.cancel)
+        except BridgeError as error:
+            if error.category=='content_refusal':
+                # The declined call may have used tokens the CLI does not attribute; never claim complete billing.
+                task.refused=True
+                self.store.update_request(task.id,refusal_category=error.refusal,refused_model=spec.model['id'])
+            raise
         text,usage,finish=result[:3]
         if len(result)==4 and result[3]!=spec.model['native']:
             # Never price a silently substituted model using the requested model's rates.
@@ -468,7 +483,7 @@ class Runtime:
             cached_tokens=task.usage.get('prompt_tokens_details',{}).get('cached_tokens'),
             cache_write_tokens=task.usage.get('prompt_tokens_details',{}).get('cache_write_tokens'),
             reasoning_tokens=task.usage.get('completion_tokens_details',{}).get('reasoning_tokens'),
-            cache_discount=task.cache_discount,calls_completed=task.calls_completed,billing_complete=1)
+            cache_discount=task.cache_discount,calls_completed=task.calls_completed,billing_complete=int(not task.refused))
         self.check_execution(task,deadline)
         if not isinstance(text,str): raise BridgeError(502,"invalid_provider_response","模型未返回文字內容。")
         return text,task.usage,finish
@@ -492,7 +507,7 @@ class Runtime:
             terminal=dict(status='completed',http_status=200,finished_ts=time.time(),calls_completed=1,cost_usd=0,
                 duration_ms=round((time.monotonic()-start)*1000),output_bytes=len(task.result['text'].encode()),finish_reason='stop')
         except BridgeError as error:
-            task.error=BridgeError(error.status,error.category,error.message,error.parameter)
+            task.error=BridgeError(error.status,error.category,error.message,error.parameter,error.refusal)
             terminal=dict(status='cancelled' if error.category=='cancelled' else 'failed',http_status=error.status,
                 error_code=error.category,finished_ts=time.time(),duration_ms=round((time.monotonic()-start)*1000))
         except Exception:
@@ -573,7 +588,7 @@ class Runtime:
                 cache_discount=task.cache_discount,finish_reason=finish if not isinstance(spec,DecisionSpec) else 'stop')
         except BridgeError as error:
             if generation is not None and not getattr(error,'observed',False): self.models.observe(spec.model,task.protocol,generation,error,key_profile=task.key_profile)
-            task.error=BridgeError(error.status,error.category,error.message,error.parameter)
+            task.error=BridgeError(error.status,error.category,error.message,error.parameter,error.refusal)
             terminal=dict(status="cancelled" if error.category=="cancelled" else "failed",http_status=error.status,
                 error_code=error.category,finished_ts=time.time(),duration_ms=round((time.monotonic()-start)*1000))
         except Exception:
@@ -803,7 +818,7 @@ class ApiServer:
                         except OSError: task.cancel.set(); return
                     if task.error:
                         error=task.error
-                        raise BridgeError(error.status,error.category,error.message,error.parameter)
+                        raise BridgeError(error.status,error.category,error.message,error.parameter,error.refusal)
                     self.reply(200,task.result,task.pricing_headers)
                     if not self.headers.get("X-AIEA-Request-Id"):
                         with rt.lock: rt.tasks.pop(task.id,None)
