@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import hashlib
 import os
@@ -535,8 +536,12 @@ def call_claude(spec,settings,cancel,cwd):
     check()
     if not ready:
         raise BridgeError(503,"provider_authentication","Claude Token 未設定或已失效，請在本機管理介面設定。")
-    if spec.schema and not getattr(spec,'generated_schema',False) and native_schema.supported(spec.schema):
-        result=_claude_inference(spec,settings,cancel,cwd,native=True)
+    shaped=spec
+    if not spec.schema and getattr(spec,'format',None)=='json_object':
+        shaped=copy.copy(spec)
+        shaped.schema=native_schema.ANY_OBJECT
+    if shaped.schema and not getattr(spec,'generated_schema',False) and native_schema.supported(shaped.schema):
+        result=_claude_inference(shaped,settings,cancel,cwd,native=True)
         if result is not None:return result
         check()  # The API declined the schema before any inference; use the prompt-only path once.
     return _claude_inference(spec,settings,cancel,cwd)

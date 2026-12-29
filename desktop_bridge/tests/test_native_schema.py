@@ -1,4 +1,4 @@
-"""D-67: caller schemas reach the Claude CLI's structured output through stdin only."""
+"""D-67/D-68: Claude's structured output, with the schema sent through stdin only."""
 import json
 import threading
 from types import SimpleNamespace
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from desktop_bridge import native_schema, providers
-from desktop_bridge.contract import Inference
+from desktop_bridge.contract import Inference, heal_json
 from desktop_bridge.tests.isolation_helpers import isolated
 from desktop_bridge.tool_contract import proposal_request
 
@@ -27,7 +27,7 @@ def result(**more):
     return {"type": "result", "result": "", "usage": USAGE, "modelUsage": {"test": {}}, **more}
 
 
-def run(monkeypatch, tmp_path, schema, *replies, parts=None):
+def run(monkeypatch, tmp_path, schema, *replies, parts=None, fmt="json_schema"):
     calls, replies = [], list(replies)
 
     class Child:
@@ -47,7 +47,7 @@ def run(monkeypatch, tmp_path, schema, *replies, parts=None):
     monkeypatch.setattr(providers, "Child", Child)
     spec = isolated(Inference({"provider": "claude", "native": "test", "id": "alias"},
                               [{"role": "user", "parts": parts or [{"type": "text", "text": "private-text"}]}],
-                              "private-system", None, "json_schema", schema))
+                              "private-system", None, fmt, schema))
     return calls, lambda: providers.call_claude(spec, {"timeout_s": 2}, threading.Event(), tmp_path)
 
 
@@ -88,6 +88,29 @@ def test_exhausted_correction_keeps_usage_and_has_no_answer(monkeypatch, tmp_pat
 def test_cli_without_the_feature_still_answers(monkeypatch, tmp_path):
     calls, infer = run(monkeypatch, tmp_path, SCHEMA, result(result='```json\n{"private_field":"x"}\n```'))
     assert infer()[0] == '{"private_field":"x"}' and len(calls) == 1
+
+
+def test_json_object_uses_an_open_object(monkeypatch, tmp_path):
+    calls, infer = run(monkeypatch, tmp_path, None, result(structured_output={"客戶": "x"}), fmt="json_object")
+    assert infer()[0] == '{"客戶":"x"}'
+    assert json.loads(calls[0][1].splitlines()[0])["request"]["jsonSchema"] == {"type": "object"}
+
+
+def test_plain_text_never_uses_it(monkeypatch, tmp_path):
+    calls, infer = run(monkeypatch, tmp_path, None, result(result="hello"), fmt="text")
+    assert infer()[0] == "hello" and "initialize" not in calls[0][1]
+
+
+@pytest.mark.parametrize("text,value", [
+    ('分析如下 {"a": {"b": 1}} 完成', {"a": {"b": 1}}),
+    ('```json\n{"a": 1}\n```', {"a": 1}),
+    ('{"a": 1,}', None),              # syntax repair stays opt-in
+    ('{"a": 1} 或 {"a": 2}', None),   # two answers: do not choose for the caller
+    ('結果 [{"a": 1}]', None),         # an array is not an object
+    ("沒有 JSON", None),
+])
+def test_only_a_single_valid_object_is_extracted(text, value):
+    assert heal_json(text, repair=False) == value
 
 
 def test_tool_envelope_is_supported():

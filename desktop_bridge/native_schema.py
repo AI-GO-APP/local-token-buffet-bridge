@@ -6,6 +6,8 @@ so only shapes known to work are sent; everything else keeps the prompt-only pat
 """
 import re
 
+# D-68: json_object names no fields, so only "one JSON object" is enforced.
+ANY_OBJECT={'type':'object'}
 # Each top-level field is a separate tool parameter; wide objects take about twice as long.
 MAX_TOP_LEVEL=20
 KEY=re.compile(r'[A-Za-z0-9_.-]{1,64}')

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.26：以 core 0.9.39 重新打包 Windows internal 安裝器，帶入 `json_object` 修正（D-68）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.25：以 core 0.9.38 重新打包 Windows internal 安裝器，帶入 Claude 原生結構化輸出（D-67）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.24：以 core 0.9.37 重新打包 Windows internal 安裝器，帶入內容拒絕的明確回報與備援（D-65、D-66）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.23：以 core 0.9.36 重新打包 Windows internal 安裝器，帶入結構化輸出多餘欄位修正（D-64）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
@@ -25,6 +26,11 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.39] - 2026-12-29
+
+- Claude 的 `json_object` 請求也改用原生結構化輸出（D-68），減少模型在 JSON 前後夾帶文字或完全不輸出 JSON 造成的 502 `invalid_structured_output`。
+- 所有來源的 `json_object` 回答若在唯一一個完整 JSON object 前後夾帶文字，Bridge 只回傳該 object；不修補語法、不在多個 object 中挑選。呼叫端不用修改。
 
 ## [0.9.38] - 2026-12-29
 

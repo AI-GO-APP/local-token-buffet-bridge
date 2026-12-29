@@ -26,7 +26,7 @@ flowchart LR
 | 外部 Worker | `cloudflare/src/`：固定 HTTPS、Key digest 初檢、裝置在線、轉送／等候；不執行模型。部署專案由 `byo.py` 產生，不共用發布者 Worker。 |
 | 本機 Relay | `desktop_bridge/relay.py`：出站 poll、同步有效 Key digests、RAM 轉送、結果回送與退避重連。不開入站公網 port。 |
 | Inference API | `service.py`：loopback HTTP、Bearer Key、RPM／佇列、jobs／receipt、狀態與取消。 |
-| 參數／工具 | `contract.py`、`tool_contract.py`：嚴格驗證；工具提案轉結構化輸出，再校驗原 schema；不執行呼叫端工具。`native_schema.py`：判斷 schema 能否用 Claude 原生結構化輸出，經 stdin 傳入（D-67）。 |
+| 參數／工具 | `contract.py`、`tool_contract.py`：嚴格驗證；工具提案轉結構化輸出，再校驗原 schema；不執行呼叫端工具。`native_schema.py`：判斷 schema 能否用 Claude 原生結構化輸出，經 stdin 傳入（D-67）；`json_object` 使用固定的 object schema（D-68）。 |
 | 轉錄 | `transcription.py`（契約、元件檢查、子程序）、`transcription_worker.py`（在元件自己的 Python 執行：解碼、Whisper、語者分離）。元件在 profile 的 `transcription/`，由 `tools/setup_transcription.py` 安裝；`component.json` 最後寫入，路徑不得離開該目錄。 |
 | Provider | `providers.py`、`process.py`：Claude 一次性無 session 持久化；Codex app-server ephemeral thread，隔離 cwd／工具；只停止 Bridge 自有程序群組。 |
 | 成本 | `pricing.py`：讀公開牌價、15 分鐘快取、Decimal 換算；沒有送 prompt 到 OpenRouter，不需要 OpenRouter Key。 |

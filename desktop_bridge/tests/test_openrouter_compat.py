@@ -167,6 +167,15 @@ def test_response_healing_repairs_syntax_once(env):
     assert status == 200 and json.loads(result["choices"][0]["message"]["content"]) == {"a": 1}
 
 
+@pytest.mark.parametrize("env", [{"reply": '說明 {"a": 1} 結束'}], indirect=True)
+def test_text_around_the_object_is_dropped_only_for_json_object(env):
+    store, rt, api, key, calls = env
+    status, result, _ = call(api, key, {**BASE, "response_format": {"type": "json_object"}})
+    assert status == 200 and result["choices"][0]["message"]["content"] == '{"a":1}'
+    schema = {"type": "json_schema", "json_schema": {"name": "s", "schema": {"type": "object"}}}
+    assert call(api, key, {**BASE, "response_format": schema})[0] == 502
+
+
 def test_tool_mode_accepts_names_and_cache_control(env):
     store, rt, api, key, calls = env
     rt.runner = lambda spec, settings, cancel: ('{"content":"hi","calls":[]}', {"prompt_tokens": 5, "completion_tokens": 1}, "stop")

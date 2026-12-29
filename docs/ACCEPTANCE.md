@@ -126,4 +126,6 @@ D-65（2026-12-29）：`test_content_refusal.py` 以合成 CLI 輸出驗證拒�
 
 D-67（2026-12-29）：`test_native_schema.py` 驗證 schema 與內容只走 stdin、API 拒收 schema 時改用提示一次、其他錯誤不重試、修正次數用完仍保留用量，以及哪些 schema 使用原生輸出。真實 Opus 5.5 的合成對照數字見決策 D-67，發布與原裝置更新見 [0.9.25 收據](qa/2026-12-29-windows-0925.md)。
 
+D-68（2026-12-29）：`test_native_schema.py` 驗證 `json_object` 使用固定 object schema、純文字請求不使用原生輸出，以及只取出唯一的完整 object；`test_openrouter_compat.py` 驗證取出只套用於 `json_object`。合成對照數字見決策 D-68。
+
 D-66（2026-12-29）：`test_default_fallback.py` 驗證預設備援的觸發、呼叫端優先與停用、Key 權限與偏好、同來源失敗不重試、只換一次、Decisions 不套用，以及設定儲存與清除。Claude 備援已啟用，見 [0.9.24 收據](qa/2026-12-29-windows-0924.md)；Codex 備援待裝置安裝並登入 Codex 後實測。

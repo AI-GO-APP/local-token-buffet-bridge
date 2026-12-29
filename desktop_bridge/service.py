@@ -571,7 +571,8 @@ class Runtime:
                         try:value=json.loads(text)
                         except ValueError:
                             # response-healing: one syntax repair, then the same schema validation.
-                            value=heal_json(text) if spec.healing else None
+                            # D-68: json_object always drops text around the object, without repairing it.
+                            value=heal_json(text,repair=spec.healing) if spec.healing or spec.format=="json_object" else None
                             if value is None:raise
                             text=json.dumps(value,ensure_ascii=False,separators=(",",":"))
                         if not isinstance(value,dict): raise ValueError()
