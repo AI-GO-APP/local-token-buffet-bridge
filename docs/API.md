@@ -123,6 +123,7 @@ usage 含 prompt_tokens、completion_tokens、total_tokens、數值型 cost；�
 | 429 | queue_full／rate_limit_exceeded；遵守 Retry-After，評估原工作是否已受理。 |
 | 499 | cancelled；Key 撤銷或明確取消。 |
 | 502 | invalid_provider_response／invalid_structured_output／invalid_tool_proposal／usage_unavailable 等；可能已有可計量用量，查 receipt。 |
+| 502 | empty_response：Claude 對文字請求連續兩次沒有回傳任何文字，Bridge 已自動重問過一次，兩次用量都計入（D-70）。可稍後重試或改用其他模型；需要模型回答「沒有」時，請要求它輸出明確文字。 |
 | 503 | device_paused、離線、pricing_unavailable 等；缺有效價格時在推論前拒絕。 |
 
 Worker 同步等待上限約 90 秒，SDK 建議 timeout 95–100 秒、停用自動重試；長工作用 jobs。本文不把所有錯誤都視為可免費重試。
