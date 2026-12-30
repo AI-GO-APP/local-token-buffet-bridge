@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Windows 0.9.28：以 core 0.9.41 重新打包 Windows internal 安裝器，帶入空回答修正（D-70）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.27：以 core 0.9.40 重新打包 Windows internal 安裝器，帶入 Haiku `json_object` 修正（D-69）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.26：以 core 0.9.39 重新打包 Windows internal 安裝器，帶入 `json_object` 修正（D-68）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
 - Windows 0.9.25：以 core 0.9.38 重新打包 Windows internal 安裝器，帶入 Claude 原生結構化輸出（D-67）。安裝器更新不部署 Worker，沿用原 URL／device／Key。
@@ -27,6 +28,11 @@
 - Worker 0.9.6-relay 由擁有者對原 Worker 另行部署；安裝器更新本身不部署 Worker，沿用原 URL／device／KEY。
 - Windows 0.9.4：以 core 0.9.17 重新打包 Windows internal 安裝器，帶入 0.9.3 之後共用 core 的修改（含工具模式接受 user 訊息圖片）。
 - 只發布 Windows；不部署 Worker、不觸發 Mac release，更新沿用原 URL／device／KEY。
+
+## [0.9.41] - 2026-12-30
+
+- Claude 的文字回答是空的時，Bridge 會自動重問一次；仍是空的就回 502 `empty_response`，不再以 200 回傳空字串（D-70）。兩次用量都計入，也共用原本的期限。
+- 呼叫端不用修改。若刻意要求模型不輸出任何內容，請改為要求輸出明確文字，例如「無」。
 
 ## [0.9.40] - 2026-12-29
 

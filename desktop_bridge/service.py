@@ -46,6 +46,11 @@ def can_fall_back(error, spec, target):
             or error.category == 'content_refusal' and error.refusal not in NO_FALLBACK_REFUSALS)
 
 
+def empty_answer(spec, text):
+    """A Claude text answer with nothing in it (D-70); JSON formats already fail their own validation."""
+    return spec.model['provider'] == 'claude' and spec.format == 'text' and not spec.schema and not text.strip()
+
+
 OPENROUTER_GETS = {'/api/v1/generation', '/api/v1/key', '/api/v1/tools'}
 ENDPOINTS_PATH = re.compile(r'/api/v1/models/([A-Za-z0-9][A-Za-z0-9_.-]{0,63})/([A-Za-z0-9][A-Za-z0-9_.:-]{0,127})/endpoints')
 
@@ -358,6 +363,11 @@ class Runtime:
             before=task.usage
             try:
                 text,usage,finish=self.run_call(task,spec,quote,deadline,generation)
+                if empty_answer(spec,text):
+                    # D-70: the model stopped after thinking. Ask once more; both calls are billed.
+                    text,usage,finish=self.run_call(task,spec,quote,deadline,generation)
+                    if empty_answer(spec,text):
+                        raise BridgeError(502,'empty_response','模型兩次都沒有回傳任何文字。可稍後重試，或改用其他模型。')
                 return text,usage,finish,spec,quote,generation
             except BridgeError as error:
                 if not fallbacks or not can_fall_back(error,spec,fallbacks[0]) or task.usage is not before:
