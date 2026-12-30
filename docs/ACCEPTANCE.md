@@ -128,7 +128,7 @@ D-67（2026-12-29）：`test_native_schema.py` 驗證 schema 與內容只走 std
 
 D-68（2026-12-29）：`test_native_schema.py` 驗證 `json_object` 使用固定 object schema、純文字請求不使用原生輸出，以及只取出唯一的完整 object；`test_openrouter_compat.py` 驗證取出只套用於 `json_object`。合成對照數字見決策 D-68。
 
-D-70（2026-12-30）：`test_empty_answer.py` 驗證空回答只重問一次、兩次用量合計、仍為空時回 502 `empty_response` 且不換模型、重問失敗保留原錯誤與已知用量，以及 Codex 與 JSON 請求不受影響。
+D-70（2026-12-30）：`test_empty_answer.py` 驗證空回答只重問一次、兩次用量合計、仍為空時回 502 `empty_response` 且不換模型、重問失敗保留原錯誤與已知用量，以及 Codex 與 JSON 請求不受影響。發布與更新見 [0.9.28 收據](qa/2026-12-30-windows-0928.md)。
 
 D-69（2026-12-29）：`test_native_schema.py` 驗證沒有列出欄位的請求在 Haiku 與未實測模型不使用原生輸出，列出欄位的 schema 仍可使用。真實模型驗證需檢查欄位名稱，不能只檢查是否為合法 JSON。發布與更新見 [0.9.27 收據](qa/2026-12-29-windows-0927.md)。
 
