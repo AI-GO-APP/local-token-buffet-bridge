@@ -1,3 +1,5 @@
+> 已交付的歷史文件，2027-01-01 由 `docs/` 移到 `docs/archive/`；現行說明見 [產品文件入口](../README.md)。
+
 # Windows 0.5.0 BYO 驗收
 
 2026-10-22，在 Windows 11 執行。macOS 依使用者本輪指示標記待實機驗證，不發布 macOS。
@@ -20,7 +22,7 @@
 | 內容不落地 | 7 個 profile 檔未含 Key／合成 I/O；12 個變動 CLI 檔案的唯一 marker 命中 0 |
 | 使用者環境 | 原生安裝 manifest、捷徑、啟動項不變；原有 40 個 Claude 程序皆保留；未操作視窗或登入 |
 
-[安全中繼資料證據](windows-evidence/newcomer-0.5.0.json) 不含 Key、原始 request／response、本機路徑或安裝者帳戶網址。
+[安全中繼資料證據](../windows-evidence/newcomer-0.5.0.json) 不含 Key、原始 request／response、本機路徑或安裝者帳戶網址。
 
 這是同一 Windows 上以獨立程序模擬其他電腦，網路確實經公開 Worker；不是另一實體電腦或真人新使用者的易用性測試。Cloudflare 使用已啟用 workers.dev 的自有帳戶；全新帳戶的官方註冊／選名互動仍由安裝者自行完成，文件已標明。不把 CLI whoami 成功、HTTP 200 或 source test 當成訂閱推論成功。
 
@@ -28,6 +30,6 @@
 
 Windows CI 針對 desktop_bridge 回歸、relay、原生 EXE／空白 profile／Key 認證及包內文件連結。packaging/windows/build.py 先核對根 VERSION 與執行版本，再產生原生 ZIP、SHA256 與來源 commit manifest。Desktop publish 選 windows 時，只建置及發布 Windows；macOS 工作不會被觸發。
 
-既有 0.3.x BYO 安裝應使用同 InstallRoot 更新，保留資料及 Key。舊 0.4 個人 loopback 端點與 BYO 是不同設定檔，沒有默默搬移其明文 Key。原始碼流程見 [安裝指南](CROSS-PLATFORM-INSTALL.md)，第三方限制見 [串接指南](THIRD-PARTY-INTEGRATION.md)。
+既有 0.3.x BYO 安裝應使用同 InstallRoot 更新，保留資料及 Key。舊 0.4 個人 loopback 端點與 BYO 是不同設定檔，沒有默默搬移其明文 Key。原始碼流程見 [安裝指南](../CROSS-PLATFORM-INSTALL.md)，第三方限制見 [串接指南](../THIRD-PARTY-INTEGRATION.md)。
 
 不能保證所有 IDE agent 都相容：需要可調整 Chat Completions base URL、停用 stream/tools。跨來源網頁需經自己的 server；CLI 更新、服務睡眠／喚醒、長時間負載仍需持續驗證。

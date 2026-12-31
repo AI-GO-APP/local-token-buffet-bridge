@@ -16,6 +16,7 @@ Windows 新安裝需依 [ONBOARDING](docs/ONBOARDING.md) 完成本人訂閱 CLI�
 
 先讀 [BYO skill](skills/byo-cloudflare/SKILL.md)、[安裝指南](docs/BYO-QUICKSTART.md) 與 [裝置及帳號生命週期](docs/DEVICE-IDENTITY.md)。給使用者複製的 prompt 在 [AI-AGENT-SETUP](docs/AI-AGENT-SETUP.md)。
 
+- Windows Setup 安裝後使用 `current/aigo-bridge.exe`，不要假設是舊的 ZIP 目錄結構。macOS 使用現行的 source Release 與 [Mac 安裝／更新／發布指南](docs/MACOS-RELEASE.md)，不要用歷史的 desktop 安裝包。更新時沿用同一個已安裝的設定檔，不重新部署它的 Worker。
 - 不要直接部署 repo 中的 `cloudflare/wrangler.jsonc` 範本。用 `tools/byo_setup.py plan --account-id ...` 產生每個裝置的本機專案；檢查明確的自有帳戶再 deploy。
 - 不得將歷史實測報告中的網址、Cloudflare account ID 或配對資料當成新安裝的預設。新安裝沒有共享入口或預設 Key。
 - `device_id`、Worker 名稱、固定 endpoint、Key 屬於裝置設定檔；Claude／Codex 登入是另一層。登入／登出／切換訂閱不得自動刪除裝置資料、重建 Worker 或輪替 Key。
