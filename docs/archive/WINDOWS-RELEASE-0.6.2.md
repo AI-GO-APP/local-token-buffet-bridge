@@ -1,3 +1,5 @@
+> 已交付的歷史文件，2027-01-01 由 `docs/` 移到 `docs/archive/`；現行說明見 [產品文件入口](../README.md)。
+
 # Windows 0.6.2：Cloud 相容與回執
 
 本版新增不推論的 preflight、request ID 去重／deadline、文字工具提案與工具結果歷史。工具由呼叫端執行，Bridge 不開放本機 shell／MCP。未支援的參數仍明確回錯，串流仍不支援。

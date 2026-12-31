@@ -1,3 +1,5 @@
+> 已交付的歷史文件，2027-01-01 由 `docs/` 移到 `docs/archive/`；現行說明見 [產品文件入口](../README.md)。
+
 # Mac Codex 接手指引
 
 此文件是可直接交給 Mac Codex 的工作指令。範圍為這台 Mac 的改造、安裝、BYO Cloudflare 部署與真實驗收；**先不要替換正式 Windows，也不要切換正式 Cloud 流量。**
@@ -23,15 +25,15 @@ Repo：https://github.com/AI-GO-APP/local-token-buffet-bridge.git
 
 請先讀：
 
-- [AGENTS.md](../AGENTS.md)
-- [BYO skill](../skills/byo-cloudflare/SKILL.md)
-- [跨平台安裝](CROSS-PLATFORM-INSTALL.md)
-- [BYO 快速開始](BYO-QUICKSTART.md)
-- [裝置與帳號生命週期](DEVICE-IDENTITY.md)
-- [AI agent 安裝指引](AI-AGENT-SETUP.md)
-- [AI EA Cloud 最佳實踐](AI-EA-CLOUD-BEST-PRACTICE.md)，尤其「下一階段：改用另一台 Mac 作常駐供應端」
-- [第三方串接說明](THIRD-PARTY-INTEGRATION.md)
-- [OpenRouter 成本換算](OPENROUTER-PRICING.md)
+- [AGENTS.md](../../AGENTS.md)
+- [BYO skill](../../skills/byo-cloudflare/SKILL.md)
+- [跨平台安裝](../CROSS-PLATFORM-INSTALL.md)
+- [BYO 快速開始](../BYO-QUICKSTART.md)
+- [裝置與帳號生命週期](../DEVICE-IDENTITY.md)
+- [AI agent 安裝指引](../AI-AGENT-SETUP.md)
+- [AI EA Cloud 最佳實踐](../AI-EA-CLOUD-BEST-PRACTICE.md)，尤其「下一階段：改用另一台 Mac 作常駐供應端」
+- [第三方串接說明](../THIRD-PARTY-INTEGRATION.md)
+- [OpenRouter 成本換算](../OPENROUTER-PRICING.md)
 
 依文件使用 source 安裝流程；不要把 checkout 路徑當作實際安裝路徑。以安裝產生的 source-install.json 核對 app、Python runtime 與 data 路徑。
 
